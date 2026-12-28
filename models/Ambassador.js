@@ -2,6 +2,15 @@ const mongoose = require('mongoose');
 
 const AmbassadorSchema = new mongoose.Schema(
   {
+    atharInviteCode: { type: String, unique: true, sparse: true },
+    atharSignupInvite: {
+      type: new mongoose.Schema({
+        inviter: { type: mongoose.Schema.Types.ObjectId, required: true },
+        phoneHash: { type: String, required: true },
+        expiresAt: { type: Date, required: true },
+      }, { _id: false }),
+      default: undefined, select: false,
+    },
     atharRevision: { type: Number, default: 0 },
     appSuspended: { type: Boolean, default: false },
     name: { type: String, required: true },

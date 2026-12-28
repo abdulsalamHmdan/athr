@@ -15,6 +15,10 @@
   <div class="card card-elevated auth-form-card">
     <h2>تسجيل سفير جديد</h2>
     <form id="form">
+      <div id="athar-invitation" hidden>
+        <p>دعوة أثر مرفقة بالتسجيل. ستُحتسب عند تأكيد نفس الجوال في تطبيق أثر خلال ٣٠ يومًا.</p>
+        <button type="button" class="btn sm bordered" id="removeInvite">التسجيل دون دعوة</button>
+      </div>
       <div class="form-section">
         <p class="form-section-title">البيانات الأساسية</p>
         <div class="form-grid">
@@ -140,6 +144,10 @@
 
 <div class="card card-elevated" id="doneCard" style="display: none">
   <h2>تم التسجيل بنجاح</h2>
+  <div id="inviteSaved" hidden>
+    <p>حفظنا الدعوة مع حسابك. سجّل دخولك بنفس الجوال في تطبيق أثر خلال ٣٠ يومًا، ولا تحتاج إلى إدخال الكود.</p>
+    <a class="btn block" href="https://apps.apple.com/sa/app/id6800576937">تنزيل تطبيق أثر</a>
+  </div>
   <p id="doneMsg">هذا هو رابط تسجيل الدخول السريع، لا تشاركه مع أحد:</p>
   <div class="link-box">
     <span id="link"></span
@@ -153,6 +161,14 @@
 
 <script src="/js/app.js"></script>
 <script>
+  let invite = new URLSearchParams(location.search).get("invite");
+  const invitation = document.getElementById("athar-invitation");
+  invitation.hidden = !invite;
+  document.getElementById("removeInvite").onclick = () => {
+    invite = null;
+    invitation.hidden = true;
+    history.replaceState(null, "", location.pathname);
+  };
   const isMember = document.getElementById("isMember");
   const entityWrap = document.getElementById("entityWrap");
   isMember.addEventListener("change", () => {
@@ -170,6 +186,7 @@
     formCard.style.display = "none";
     otpCard.style.display = "none";
     doneCard.style.display = "block";
+    document.getElementById("inviteSaved").hidden = !data.invitePending;
     if (data.verified === false) {
       document.getElementById("doneMsg").textContent =
         (data.notice || "تم إنشاء الحساب بدون تحقق واتساب، حسابك مفعّل لكن غير متحقق منه.") +
@@ -188,6 +205,7 @@
     btn.disabled = true;
     btn.textContent = "جاري الإرسال...";
     const body = Object.fromEntries(new FormData(e.target).entries());
+    if (invite) body.invite = invite;
     body.isMember = body.isMember === "true";
     if (!/^[1-9][0-9]{8}$/.test(body.phone)) {
       btn.disabled = false;
