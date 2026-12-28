@@ -1,6 +1,6 @@
 <div class="amb-topbar">
   <div class="amb-topbar-profile" data-open-account role="button" tabindex="0" aria-label="الحساب الشخصي" title="الحساب الشخصي">
-    <img src="/img/logo.png" alt="شعار المنصة">
+    <img src="<%= typeof atharPWA !== 'undefined' && atharPWA ? '/img/athar-192.png' : '/img/logo.png' %>" alt="شعار المنصة">
     <div class="amb-topbar-meta">
       <span>لوحة السفير</span>
       <strong data-amb-name><%= ambassadorName || 'السفير' %></strong>

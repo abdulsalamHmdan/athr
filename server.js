@@ -52,6 +52,7 @@ app.use(
   }),
 );
 
+app.use(require("./routes/appEntry"));
 app.use("/auth", authRoutes);
 app.use("/ambassador", ambassadorRoutes);
 app.use("/admin", adminRoutes);

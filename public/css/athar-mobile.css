@@ -1,0 +1,24 @@
+@media screen{
+:root{--athar:#115646;--athar-soft:#e2f1ea}
+html,body{overscroll-behavior-y:contain;background:#f4f7f3!important}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.amb-topbar-profile img{border-radius:12px}
+#a2hsCard,#createFundFab,.auth-aside{display:none!important}
+#homeSegments{position:fixed!important;inset:auto 0 0;z-index:90;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 auto!important;max-width:650px;border:0;border-radius:22px 22px 0 0;padding:9px 9px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -4px 24px #11352712}
+#homeSegments .segment-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;font-size:13px;min-height:59px;color:#52665c!important;background:transparent!important;border:none;box-shadow:none;padding:6px 0;border-radius:16px}
+#homeSegments .active{background:var(--athar-soft)!important;color:var(--athar)!important;font-weight:bold}
+.home-layout:has(.tab-pane.active:not([data-pane="overview"]))>:is(.portfolio-hero,.share-cta-card,.insight-card){display:none!important}
+body .portfolio-hero{background:linear-gradient(135deg,#226e5e,#0d483e)!important;border-radius:22px!important}
+body .portfolio-hero :is(span,strong,b,small,div){color:#fff!important}
+body .portfolio-meta-item,body .smart-progress{background:#ffffff12!important}
+body .auth-shell{display:block;max-width:500px;margin:auto}
+.auth-form-card::before{content:"";display:block;width:66px;height:66px;background:url(/img/athar-192.png) center/cover;border-radius:19px;margin:0 auto 16px}
+body .auth-form-card h2{text-align:center}
+body .auth-form-card input:not([type=checkbox]), body .auth-form-card select{font-size:16px;min-height:49px;border-radius:13px}
+body .auth-form-card button[type=submit]{background:#115646!important;color:white!important;min-height:52px;border-radius:15px}
+body a[href*="apps.apple.com"]{display:none!important}
+}
+body:has(#homeSegments) .wa-fab{bottom:calc(92px + env(safe-area-inset-bottom))!important;width:44px;height:44px}
+body .portfolio-hero #syncStatusBadge{background:#144d41!important}
+body .share-cta-card{background:#115646!important;color:white!important}
+body .share-cta-card :is(h2,p,.share-cta-kicker){color:white!important}

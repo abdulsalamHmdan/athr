@@ -7,7 +7,25 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="نقاط الأثر">
+<% if (typeof atharPWA !== "undefined" && atharPWA) { %>
+<style>html:not(.athar-standalone){display:none!important}</style>
+<script>
+  const atharMode = matchMedia("(display-mode: standalone)");
+  function checkAtharMode() {
+    document.documentElement.classList.toggle("athar-standalone", atharMode.matches);
+    if (atharMode.matches) return;
+    const target = new URL(location.href);
+    target.searchParams.delete("_pwa");
+    location.replace(target.href);
+  }
+  checkAtharMode();
+  atharMode.addEventListener("change", checkAtharMode);
+  window.addEventListener("pageshow", checkAtharMode);
+</script>
+<title>أثر</title>
+<% } else { %>
 <title>نقاط الأثر</title>
+<% } %>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -16,6 +34,10 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/img/logo.png">
 <link rel="apple-touch-icon" href="/img/logo.png">
+<% if (typeof atharPWA !== "undefined" && atharPWA) { %>
+<link rel="stylesheet" href="/css/athar-mobile.css?v=1">
+<script>document.querySelector('meta[name="theme-color"]').content='#115646';</script>
+<% } %>
 </head>
 <body>
 

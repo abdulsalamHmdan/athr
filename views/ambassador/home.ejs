@@ -81,9 +81,19 @@
     </div>
 
     <div class="segment-control" id="homeSegments">
+      <% if (typeof atharPWA !== "undefined" && atharPWA) { %>
+      <% for (const [tab,label,icon] of [
+        ["overview","الرئيسية","M3 10L12 3L21 10V21H15V14H9V21H3Z"],
+        ["funds","صناديقي","M3 7L12 3L21 7V17L12 21L3 17ZM3 7L12 11L21 7M12 11V21"],
+        ["create","إنشاء","M12 3A9 9 0 1 0 12.01 3ZM12 8V16M8 12H16"],
+        ["prizes","الجوائز","M3 8H21V12H3ZM5 12V21H19V12M12 8V21M12 8Q3 8 6 4Q9 1 12 8Q15 1 18 4Q21 8 12 8"]
+      ]) { %>
+      <button type="button" class="segment-btn" data-tab="<%=tab%>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="<%=icon%>"/></svg><%=label%></button>
+      <% } } else { %>
       <button class="segment-btn active" type="button" data-tab="overview">الملخص</button>
       <button class="segment-btn" type="button" data-tab="funds">الصناديق</button>
       <button class="segment-btn" type="button" data-tab="prizes">الجوائز</button>
+      <% } %>
     </div>
 
     <section class="tab-pane active" data-pane="overview">
@@ -437,6 +447,7 @@
   function activateTab(tab) {
     document.querySelectorAll('#homeSegments .segment-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tab);
+      btn.setAttribute('aria-pressed',String(btn.dataset.tab === tab));
     });
     document.querySelectorAll('.tab-pane[data-pane]').forEach((pane) => {
       pane.classList.toggle('active', pane.dataset.pane === tab);
@@ -463,6 +474,7 @@
       const tab = btn.dataset.tab;
       activateTab(tab);
       setTabQuery(tab);
+      if (matchMedia('(display-mode: standalone)').matches) window.scrollTo(0,0);
       trackAmbActivity('switch_home_tab', { tab });
     });
 

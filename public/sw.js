@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'نقاط الأثر';
   const options = {
     body: data.body || '',
-    icon: '/img/logo.png',
+    icon: '/img/athar-192.png',
     badge: '/img/logo.png',
     dir: 'rtl',
     lang: 'ar',
@@ -43,4 +43,14 @@ self.addEventListener('notificationclick', (event) => {
       if (self.clients.openWindow) return self.clients.openWindow(url);
     })
   );
+});
+
+// Network-only for pages: never persist account, invitation or donation data.
+self.addEventListener('fetch',event=>{
+  const req=event.request;
+  if(req.mode!=='navigate'||req.method!=='GET'||new URL(req.url).origin!==self.location.origin)return;
+  event.respondWith(fetch(req).catch(()=>new Response(
+    '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>أثر</title><body style="background:#f5f7ef;color:#115646;font:18px system-ui;text-align:center;padding:22vh 15px"><h1>أثر</h1><p>تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.</p><button onclick="location.reload()" style="font:inherit;background:#115646;color:white;padding:14px 30px;border:0;border-radius:15px">إعادة المحاولة</button></body></html>',
+    {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}
+  )));
 });
