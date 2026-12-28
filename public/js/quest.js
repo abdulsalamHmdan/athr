@@ -53,6 +53,7 @@ function field(label, name, type = "text", value = "", extra = "required") {
 }
 const form = (body, label, fn) =>
   `<form ${bind(fn)}>${body}<button class="btn" type="submit">${esc(label)}</button></form>`;
+let generation = 0;
 let cfg = {},
   studio = {},
   data,
@@ -87,8 +88,13 @@ function note(msg) {
   toastTimer = setTimeout(() => n.remove(), 4300);
 }
 function clean() {
-  for (const k of buttons.keys())
-    if (!document.querySelector('[data-action="' + k + '"]')) buttons.delete(k);
+  const live = new Set(
+    Array.from(
+      document.querySelectorAll("[data-action]"),
+      (e) => +e.dataset.action,
+    ),
+  );
+  for (const k of buttons.keys()) if (!live.has(k)) buttons.delete(k);
 }
 function closeSheet() {
   stopSheet();
@@ -168,6 +174,7 @@ async function json(path, body, key) {
 const api = (path, body, key) => json(base + "api/" + path, body, key);
 const local = (k) => "athar:" + data.profile.id + ":" + k;
 function login() {
+  generation++;
   const a = $("audio");
   a.pause();
   a.hls?.destroy();
@@ -177,6 +184,8 @@ function login() {
   theme("oasis");
   search = "";
   filter = "الكل";
+  finished = false;
+  boxOrder = "newest";
   data = null;
   studio = {};
   opened = false;
@@ -265,10 +274,12 @@ async function signIn(path, body) {
   if (r.referralAccepted) note("تم ربط الدعوة بنجاح");
 }
 async function load() {
+  const epoch = ++generation;
   const [d, s] = await Promise.all([
     api(amb + "dashboard"),
     api(amb + "studio"),
   ]);
+  if (epoch !== generation) return;
   data = d;
   studio = s;
   if (d.products.some((p) => !p.imageURL))
@@ -319,6 +330,19 @@ function go(id) {
 }
 function render() {
   if (!data) return;
+  if (!cfg.enabled) {
+    head.innerHTML = nav.innerHTML = "";
+    main.innerHTML =
+      empty(cfg.maintenanceMessage || "أثر تحت الصيانة") +
+      btn("إعادة المحاولة", start);
+    clean();
+    return;
+  }
+  if (
+    !Object.hasOwn(tabs, tab) &&
+    !studio.layout?.pages?.some((p) => p.id === tab)
+  )
+    tab = "home";
   theme(
     tones[studio.layout?.theme]
       ? studio.layout.theme
@@ -348,11 +372,14 @@ function render() {
     text(tab === "home" ? "أثر" : tabs[tab]?.[0] || "أثر") +
     "</b>" +
     btn("حسابي", profile, "round", "circle-user-round");
-  main.innerHTML =
-    { home, missions, game: games, boxes, store }[tab]?.() ||
-    custom(studio.layout.pages.find((p) => p.id === tab));
+  if (tab !== "home") head.innerHTML = "";
+  main.innerHTML = Object.hasOwn(tabs, tab)
+    ? { home, missions, game: games, boxes, store }[tab]()
+    : btn("العودة للرئيسية", () => go("home"), "link", "chevron-right") +
+      custom(studio.layout.pages.find((p) => p.id === tab));
   paint();
   clean();
+  if (tab === "game" && cfg.competitionsEnabled) schedule();
 }
 async function changed(msg) {
   closeSheet();
@@ -404,26 +431,30 @@ function home() {
         : "",
     balances: () =>
       '<div class="grid">' +
-      stat("نقاط المكافآت", p.rewardPoints) +
-      stat("بذور اللعب", p.gameSeeds) +
+      stat("نقاط التدريب", p.gameSeeds) +
+      stat("رصيد المتجر", p.rewardPoints) +
       "</div>",
-    mission: () =>
-      cfg.missionsEnabled && data.missions.length
-        ? feature(
-            "مهامك",
-            data.missions.find((m) => m.state !== "claimed")?.title ||
-              "أنجزت مهامك",
-            "list-checks",
-            () => go("missions"),
-          )
-        : "",
+    mission: () => {
+      const m = data.missions.find((m) => m.state !== "claimed");
+      return cfg.missionsEnabled && m
+        ? "<div><h2>مهمتك الآن</h2><p>خطوة صغيرة كل مرة</p></div>" +
+            feature(m.title, m.detail, "list-checks", () => {
+              finished = false;
+              go("missions");
+            })
+        : "";
+    },
     impact: () =>
-      feature(
-        "ملخص أثرك",
-        num(i.totalRaised) + " ر.س · " + num(i.donors) + " متبرع",
-        "chart-no-axes-combined",
-        () => story(0),
-      ),
+      "<div><h2>أثرك</h2><p>التبرعات ونشاط المشاركة</p></div>" +
+      feature("ملخص الأثر", "شاهد القصة", "chart-no-axes-combined", () =>
+        story(0),
+      ) +
+      '<div class="grid">' +
+      stat("تبرعات عبرك · ر.س", i.totalRaised) +
+      stat("عمليات تبرع", i.donors) +
+      stat("مشاركة", i.successfulShares) +
+      stat("صناديق نشطة", i.activeBoxes) +
+      "</div>",
     collective: () =>
       i.collectiveSeasonTarget
         ? card(
@@ -514,7 +545,20 @@ function story(k) {
         "btn alt",
       ) +
       (k ? btn("السابق", () => story(k - 1), "link") : "") +
-      btn("إيقاف مؤقت", () => clearTimeout(timer), "link"),
+      btn(
+        "إيقاف مؤقت",
+        (_, button) => {
+          if (timer) {
+            clearTimeout(timer);
+            timer = null;
+            button.textContent = "متابعة";
+          } else {
+            timer = setTimeout(() => story(k + 1), 6000);
+            button.textContent = "إيقاف مؤقت";
+          }
+        },
+        "link",
+      ),
   );
   sheet.className = "story";
   timer = setTimeout(() => story(k + 1), 6000);
@@ -640,6 +684,44 @@ function invite() {
         : ""),
   );
 }
+
+function playOptions() {
+  modal(
+    "أسلوب اللعب",
+    '<div class="grid">' +
+      ["هادئ", "تحدّي الوقت"]
+        .map((v, i) =>
+          btn(
+            v,
+            () => {
+              localStorage[local("style")] = i ? "challenge" : "calm";
+              playOptions();
+            },
+            ((localStorage[local("style")] || "calm") === "challenge") === !!i
+              ? "btn"
+              : "btn alt",
+          ),
+        )
+        .join("") +
+      "</div>" +
+      [
+        ["haptic", "الاهتزاز"],
+        ["sound", "أصوات اللعب"],
+      ]
+        .map(
+          ([key, label]) =>
+            `<label class="card"><span><input type="checkbox" data-pref="${key}" ${localStorage[local(key)] !== "off" ? "checked" : ""}> ${label}</span></label>`,
+        )
+        .join("") +
+      btn("حفظ", profile),
+  );
+  sheet.querySelectorAll("[data-pref]").forEach(
+    (el) =>
+      (el.onchange = () => {
+        localStorage[local(el.dataset.pref)] = el.checked ? "on" : "off";
+      }),
+  );
+}
 function profile() {
   const p = data.profile;
   modal(
@@ -653,6 +735,12 @@ function profile() {
         num(p.level),
     ) +
       adminEntry("profile") +
+      feature(
+        "أسلوب اللعب",
+        "النمط والأصوات والاهتزاز",
+        "settings-2",
+        playOptions,
+      ) +
       feature("خصّص مظهر أثر", "ألوان التطبيق", "palette", () => appearance()) +
       feature("دعوة سفير", "شارك رابطك وكود دعوتك", "send", invite) +
       feature(
@@ -668,7 +756,14 @@ function profile() {
         notificationSettings,
       ) +
       feature("طلباتي", "سجل الاستبدال", "package", orders) +
-      btn("تحديث بياناتي", () => changed("تم التحديث"), "btn alt") +
+      btn(
+        "تحديث بياناتي",
+        async () => {
+          closeSheet();
+          await refresh();
+        },
+        "btn alt",
+      ) +
       link("الدعم", cfg.supportURL) +
       link("الشروط والأحكام", cfg.termsURL) +
       link("سياسة الخصوصية", cfg.privacyURL) +
@@ -740,10 +835,28 @@ function appearance(
   theme(color);
   stopSheet = () => theme(data.profile.appearance?.color);
 }
+function missionAction(m) {
+  switch (m.kind) {
+    case "weeklyImpact":
+    case "shareGeneralLink":
+      return share(
+        null,
+        studio.copy?.["ساهم معنا في تعليم كتاب الله، وانشر الأثر لمن تحب."] ||
+          "ساهم معنا في تعليم كتاب الله، وانشر الأثر لمن تحب.",
+      );
+    case "playPuzzle":
+      return go("game");
+    default:
+      return go("boxes");
+  }
+}
 function missions() {
   if (!cfg.missionsEnabled) return empty("المهام متوقفة حاليًا");
-  const list = data.missions;
+  const list = data.missions.filter(
+    (m) => (m.state === "claimed") === finished,
+  );
   return (
+    "<div><h1>مهام الأثر</h1><p>أنشطة قصيرة تربط اللعب بالعمل الحقيقي</p></div>" +
     (studio.central?.contentApprover
       ? feature(
           "مراجعة المحتوى",
@@ -752,7 +865,7 @@ function missions() {
           () => content(),
         )
       : "") +
-    (data.followUp?.assigned || [])
+    (finished ? [] : data.followUp?.assigned || [])
       .map((t) =>
         card(
           "<h3>" +
@@ -763,12 +876,34 @@ function missions() {
             date(t.dueAt) +
             btn(
               "عرض المهمة",
-              () => go(t.boxID ? "boxes" : "missions"),
+              () => {
+                const b = data.boxes.find((b) => b.id === t.boxID);
+                if (b) return boxDetail(b);
+                const m = data.missions.find((m) => m.id === t.missionID);
+                if (!m) return note(t.action);
+                if (m.state === "completed")
+                  return note("استلم المكافأة من بطاقة المهمة");
+                return missionAction(m);
+              },
               "btn alt",
             ),
         ),
       )
       .join("") +
+    '<div class="grid">' +
+    ["الحالية", "المكتملة"]
+      .map((label, i) =>
+        btn(
+          label,
+          () => {
+            finished = !!i;
+            render();
+          },
+          finished === !!i ? "btn" : "btn alt",
+        ),
+      )
+      .join("") +
+    "</div>" +
     (list.length
       ? list
           .map((m) =>
@@ -796,18 +931,13 @@ function missions() {
                       })
                     : btn(
                         m.actionTitle || "ابدأ",
-                        () =>
-                          m.kind === "shareGeneralLink"
-                            ? share()
-                            : m.kind === "createMemorialBox"
-                              ? createBox()
-                              : go(m.kind === "playPuzzle" ? "game" : "boxes"),
+                        () => missionAction(m),
                         "btn alt",
                       )),
             ),
           )
           .join("")
-      : empty("لا توجد مهام حاليًا"))
+      : empty(finished ? "لا توجد مهام مكتملة بعد" : "أنجزت كل شيء"))
   );
 }
 async function follow() {
@@ -833,13 +963,13 @@ async function follow() {
                 link("التواصل مع السفير", t.contactURL) +
                 form(
                   field(
-                    "نتيجة المتابعة",
+                    "نتيجة التواصل",
                     "note",
                     "text",
                     "",
                     'required minlength="3" maxlength="500"',
                   ),
-                  "إغلاق المتابعة",
+                  "سجّل النتيجة وأنهِ المتابعة",
                   async (v) => {
                     await api(amb + "follow-ups/" + t.id, {
                       ...v,
@@ -848,7 +978,7 @@ async function follow() {
                     await changed("تم إغلاق المتابعة");
                   },
                 )
-              : btn("قبول المتابعة", async () => {
+              : btn("استلم المتابعة", async () => {
                   await api(amb + "follow-ups/" + t.id, {
                     action: "claim",
                     note: "",
@@ -860,97 +990,157 @@ async function follow() {
       .join("") || empty("لا توجد متابعات مفتوحة"),
   );
 }
-const status = (b) =>
-  b.state === "completed" || (b.raised >= b.target && b.target > 0)
-    ? "مكتمل"
-    : b.state === "pendingReview"
-      ? "قيد التأكيد"
-      : b.state === "paused"
-        ? "متوقف"
-        : { needsActivation: "يحتاج تنشيط", paused: "متوقف" }[b.activity] ||
-          "نشط";
+
+let boxOrder = "newest",
+  finished = false;
+function status(b, now = Date.now()) {
+  if (b.state === "completed" || (b.target > 0 && +b.raised >= +b.target))
+    return "مكتمل";
+  if (b.state === "pendingReview") return "بانتظار التأكيد";
+  if (b.state === "paused" || b.activity === "paused") return "متوقف";
+  if (["slowing", "dormant", "needsActivation"].includes(b.activity))
+    return "يحتاج تنشيط";
+  if (
+    !b.activity &&
+    !Number(b.raised) &&
+    !Number(b.donors) &&
+    Math.floor((now - Date.parse(b.createdAt)) / 86400000) > 15
+  )
+    return "يحتاج تنشيط";
+  return "نشط";
+}
+function normalizeQuery(t) {
+  return String(t || "")
+    .normalize("NFD")
+    .replace(/[\u064B-\u065F\u0670ـ]/gu, "")
+    .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) % 16))
+    .replace(/ٱ/g, "ا")
+    .replace(/[ىی]/g, "ي")
+    .replace(/ة/g, "ه")
+    .toLowerCase()
+    .trim();
+}
+function boxResults(list, query, state, order) {
+  const words = normalizeQuery(query).split(/\s+/).filter(Boolean);
+  const match = list.filter(
+    (b) =>
+      (state === "الكل" || status(b) === state) &&
+      words.every((w) =>
+        normalizeQuery(b.title + " " + b.deceasedName).includes(w),
+      ),
+  );
+  const cmp = new Intl.Collator("ar-SA", {
+    sensitivity: "base",
+    numeric: true,
+  });
+  return match.sort(
+    (a, b) =>
+      (order === "raised"
+        ? b.raised - a.raised
+        : order === "name"
+          ? cmp.compare(a.title, b.title)
+          : 0) ||
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      cmp.compare(a.id, b.id),
+  );
+}
 function boxes() {
-  const counts = [
-    "الكل",
-    "نشط",
-    "يحتاج تنشيط",
-    "متوقف",
-    "مكتمل",
-    "قيد التأكيد",
-  ];
+  const counts = {
+    الكل: data.boxes.length,
+    نشط: 0,
+    متوقف: 0,
+    "يحتاج تنشيط": 0,
+    مكتمل: 0,
+    "بانتظار التأكيد": 0,
+  };
+  let total = 0;
+  for (const b of data.boxes) {
+    counts[status(b)]++;
+    total += Number(b.raised) || 0;
+  }
+  const choose = (items, value) =>
+    Object.entries(items)
+      .map(
+        ([k, v]) =>
+          `<option value="${esc(k)}" ${value === k ? "selected" : ""}>${esc(v)}</option>`,
+      )
+      .join("");
   return (
     adminEntry("boxes") +
-    (cfg.boxesEnabled
-      ? btn("صندوق جديد", () => createBox(), "btn", "plus")
-      : empty("إنشاء الصناديق متوقف حاليًا")) +
-    feature(
-      "الفرص",
-      data.opportunities?.length
-        ? data.opportunities.length + " فرص لصناديقك"
-        : "فرص مبنية على نشاط صناديقك",
-      "sparkles",
-      ideas,
-    ) +
-    '<div class="strip">' +
-    counts
-      .map((x) =>
-        btn(
-          x +
-            " " +
-            data.boxes.filter((b) => x === "الكل" || status(b) === x).length,
-          () => {
-            filter = x;
+    `<div class="row"><h1>صناديقي</h1><div class="row">${cfg.boxesEnabled ? btn("صندوق جديد", () => createBox(), "btn compact", "plus") : ""}${btn("تحديث", refresh, "round", "refresh-cw")}</div></div>` +
+    feature("الفرص", "خطوات مقترحة لصناديقك", "sparkles", ideas) +
+    (!cfg.boxesEnabled && cfg.boxProducts?.length
+      ? feature(
+          "معاينة إنشاء صندوق",
+          "استعرض مجالات التبرع ومبالغها دون إنشاء صندوق فعلي.",
+          "eye",
+          () => createBox(null, true),
+        )
+      : "") +
+    `<div class="fund-total row"><div>إجمالي التبرعات في صناديقك<h2>${num(total)} ر.س</h2></div><b class="pill">${counts["نشط"]} صناديق نشطة</b></div><div class="grid filters">` +
+    Object.keys(counts)
+      .slice(0, 4)
+      .map(
+        (k) =>
+          `<button class="row" aria-pressed="${filter === k}" ${bind(() => {
+            filter = k;
             render();
-          },
-          filter === x ? "active" : "",
-        ),
+          })}>${k === "الكل" ? "كل الصناديق" : k}<b>${counts[k]}</b></button>`,
       )
       .join("") +
-    '</div><input id="search" type="search" placeholder="ابحث باسم الصندوق" value="' +
-    esc(search) +
-    '"><div class="stack" id="results">' +
-    boxList() +
-    "</div>"
+    `</div><input id="search" type="search" placeholder="ابحث باسم الصندوق" aria-label="ابحث باسم الصندوق" value="${esc(search)}"><div class="row box-tools"><select id="boxFilter" aria-label="الحالة">${choose(Object.fromEntries(Object.keys(counts).map((k) => [k, k === "الكل" ? "الحالة" : k])), filter)}</select><select id="sort" aria-label="ترتيب الصناديق">${choose({ newest: "الأحدث", raised: "الأعلى تبرعًا", name: "الاسم" }, boxOrder)}</select></div><div class="stack" id="results">${boxList()}</div>`
+  );
+}
+function shareable(b) {
+  return (
+    b.state === "active" &&
+    b.raised < b.target &&
+    !b.id.startsWith("athar-preview-") &&
+    b.hasOwnLink !== false &&
+    !!url(b.shareURL)
+  );
+}
+function boxDetail(b) {
+  const label = status(b);
+  modal(
+    b.title,
+    card(
+      `<div class="row"><b>${label}</b><small>${b.createdAt ? date(b.createdAt) : ""}</small></div><p>${esc(b.deceasedName)}</p>${meter(b.raised, b.target)}<h2>${num(b.raised)} من ${num(b.target)} ر.س</h2><p>المتبقي ${num(Math.max(0, b.target - b.raised))} ر.س · ${num(b.donors)} عملية تبرع</p>`,
+    ) +
+      (b.outreachRequested ? empty("طُلب التواصل مع المستفيد") : "") +
+      (shareable(b)
+        ? btn("مشاركة الصندوق", () => share(b), "btn", "share-2") +
+          link("فتح الصندوق", b.shareURL)
+        : label === "بانتظار التأكيد"
+          ? empty("يظهر رابط الصندوق بعد تأكيد إنشائه. لا تعد إنشاءه.")
+          : "") +
+      (data.opportunities?.some((o) => o.boxID === b.id)
+        ? btn("فرص هذا الصندوق", () => ideas(b.id), "btn alt")
+        : ""),
   );
 }
 function boxList() {
+  const rows = boxResults(data.boxes, search, filter, boxOrder);
   return (
-    data.boxes
-      .filter(
-        (b) =>
-          (filter === "الكل" || status(b) === filter) &&
-          (b.title + " " + b.deceasedName).includes(search),
-      )
-      .map((b) =>
-        card(
-          '<div class="row"><h3>' +
-            esc(b.title) +
-            '</h3><span class="pill">' +
-            status(b) +
-            "</span></div><p>" +
-            esc(b.deceasedName) +
-            "</p>" +
-            meter(b.raised, b.target) +
-            "<b>" +
-            num(b.raised) +
-            " من " +
-            num(b.target) +
-            " ر.س</b><small>" +
-            num(b.donors) +
-            " متبرع · المتبقي " +
-            num(Math.max(0, b.target - b.raised)) +
-            " ر.س</small>" +
-            (b.state === "active" &&
-            b.raised < b.target &&
-            !b.id.startsWith("athar-preview-")
-              ? btn("مشاركة الصندوق", () => share(b), "btn alt", "share-2") +
-                link("فتح الصندوق", b.shareURL)
-              : ""),
-        ),
-      )
-      .join("") || empty("لا توجد صناديق بهذا الوصف")
+    `<small aria-live="polite">عدد الصناديق: ${rows.length}</small>` +
+    (rows
+      .map((b) => {
+        const state = status(b);
+        return `<div class="row fund"><button class="row grow" ${bind(() => boxDetail(b))}><span class="icon">${icon(state === "مكتمل" ? "badge-check" : state === "متوقف" ? "pause-circle" : state === "نشط" ? "circle-check" : "clock")}</span><span class="grow">${esc(b.title)}<small>${state} · ${b.state === "pendingReview" ? "الهدف " + num(b.target) : "المحصّل " + num(b.raised)} ر.س</small></span>${icon("chevron-left")}</button>${shareable(b) ? btn("مشاركة الصندوق", () => share(b), "round", "share-2") : ""}</div>`;
+      })
+      .join("") || empty("لا توجد صناديق بهذا الوصف"))
   );
 }
+document.addEventListener("change", (e) => {
+  if (e.target.id === "boxFilter") {
+    filter = e.target.value;
+    render();
+  }
+  if (e.target.id === "sort") {
+    boxOrder = e.target.value;
+    render();
+  }
+});
 document.addEventListener("input", (e) => {
   if (e.target.id === "search") {
     search = e.target.value;
@@ -964,13 +1154,19 @@ function guide() {
     "كيف تفتح صندوقًا؟",
     card(
       "١. اختر المشروع والمستهدف.<br>٢. اكتب اسم الصندوق وبيانات المستفيد.<br>٣. بعد التفعيل شارك الرابط مع من تحب.",
-    ) + btn("صندوق جديد", () => createBox()),
+    ) +
+      (cfg.boxProducts?.length
+        ? btn(cfg.boxesEnabled ? "صندوق جديد" : "معاينة إنشاء صندوق", () =>
+            createBox(null, !cfg.boxesEnabled),
+          )
+        : ""),
   );
 }
-function ideas() {
+function ideas(id) {
   modal(
     "الفرص",
     (data.opportunities || [])
+      .filter((o) => !id || o.boxID === id)
       .map((o) => {
         const b = data.boxes.find((x) => x.id === o.boxID);
         return card(
@@ -987,10 +1183,12 @@ function ideas() {
             (o.id.startsWith("athar-preview-")
               ? "معاينة"
               : o.kind === "newProject"
-                ? btn("إنشاء للمستفيد نفسه", () => createBox(o))
+                ? cfg.boxesEnabled
+                  ? btn("إنشاء للمستفيد نفسه", () => createBox(o))
+                  : empty("إنشاء الصناديق متوقف حاليًا")
                 : o.kind === "review"
                   ? link("تواصل مع الدعم", cfg.supportURL)
-                  : b && b.state === "active"
+                  : b && shareable(b)
                     ? btn("مشاركة الرسالة", () => share(b, o.message))
                     : ""),
         );
@@ -998,13 +1196,13 @@ function ideas() {
       .join("") || empty("لا توجد فرص جديدة الآن"),
   );
 }
-function createBox(o) {
-  if (!cfg.boxesEnabled || !cfg.boxProducts?.length)
+function createBox(o, preview = false) {
+  if ((!preview && !cfg.boxesEnabled) || !cfg.boxProducts?.length)
     return note("إنشاء الصناديق غير متاح");
   const products = cfg.boxProducts,
     key = crypto.randomUUID();
   modal(
-    "صندوق جديد",
+    preview ? "معاينة إنشاء صندوق" : "صندوق جديد",
     form(
       '<label>المشروع<select name="productID" id="product">' +
         products
@@ -1035,6 +1233,7 @@ function createBox(o) {
             )),
       "إنشاء الصندوق",
       async (v) => {
+        if (preview || !cfg.boxesEnabled) return;
         const b = await api(
           amb + "boxes",
           {
@@ -1061,6 +1260,17 @@ function createBox(o) {
           `<option value="${Number(x)}" ${o?.target === x ? "selected" : ""}>${num(x)} ر.س</option>`,
       )
       .join(""));
+  if (preview) {
+    for (const child of sheet.querySelectorAll("input"))
+      child.closest("label").remove();
+    sheet.querySelector("form").onsubmit = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    sheet
+      .querySelector("[type=submit]")
+      .replaceWith("المعاينة فقط · الإنشاء متوقف حاليًا");
+  }
   $("#product").onchange = update;
   update();
 }
@@ -1071,14 +1281,17 @@ function store() {
       btn("طلباتي", orders, "btn alt")
     );
   return (
-    card(
-      "<small>رصيدك المتاح</small><h1>" +
-        num(data.profile.rewardPoints) +
-        " نقطة</h1>" +
-        btn("طلباتي", orders, "btn alt", "package"),
-    ) +
-    (!cfg.storeEnabled ? empty("استبدال النقاط متوقف حاليًا") : "") +
+    "<div><h1>متجر المكافآت</h1><p>استبدل إنجازاتك الموثّقة بمنتجات عينية</p></div>" +
     '<div class="grid">' +
+    stat("رصيد المتجر", data.profile.rewardPoints) +
+    stat("نقاط التدريب", data.profile.gameSeeds) +
+    "</div>" +
+    empty("يمكنك استبدال رصيد المتجر بالمكافآت. تُستخدم نقاط التدريب للعب.") +
+    btn("طلباتي السابقة", orders, "btn alt", "package") +
+    (data.products.length
+      ? "<h2>المنتجات المتاحة</h2>"
+      : empty("مكافآت جديدة قريبًا")) +
+    '<div class="stack store-items">' +
     data.products
       .map((p) =>
         card(
@@ -1382,53 +1595,60 @@ let pdf,
   index,
   verses,
   readerID = 0;
+
+function partMask() {
+  const saved = localStorage[local("partMask")];
+  // Earlier Android builds only counted completed parts.
+  return saved == null
+    ? 2 ** Math.min(30, +localStorage[local("parts")] || 0) - 1
+    : Number(saved) & 0x3fffffff;
+}
+function partAction(part, after) {
+  const bit = 1 << (part - 1);
+  return partMask() & bit
+    ? "<small>الجزء " + part + " مكتمل ✓</small>"
+    : btn(
+        "أتممت الجزء " + part,
+        () => {
+          localStorage[local("partMask")] = partMask() | bit;
+          return after();
+        },
+        "btn alt",
+      );
+}
 async function reading() {
-  const k = local("page"),
-    done = local("parts");
+  const k = local("page");
   if (!index) index = await json(assets + "Quran-Index.json");
   const page = Number(localStorage[k]) || 1,
-    parts = Number(localStorage[done]) || 0;
+    mask = partMask(),
+    count = index.parts.filter((t) => mask & (1 << (t.id - 1))).length;
   const locate = (start) => index.pageStarts.filter((v) => v <= start).length;
   modal(
     "ختمة رمضان",
     card(
       "<h3>وردك اليومي</h3>" +
-        meter(parts, 30) +
+        meter(count, 30) +
         "أتممت " +
-        parts +
+        count +
         " من 30 جزءًا" +
-        btn("متابعة القراءة · صفحة " + page, () => read(page)) +
-        btn(
-          "تسجيل إتمام جزء",
-          () => {
-            localStorage[done] = Math.min(30, parts + 1);
-            reading();
-          },
-          "btn alt",
-        ),
+        btn("متابعة القراءة · صفحة " + page, () => read(page)),
     ) +
       form(
         field("انتقل لصفحة", "p", "number", page, 'min="1" max="604" required'),
         "فتح المصحف",
         (v) => read(+v.p),
       ) +
-      '<select id="surah"><option>السور والأجزاء</option>' +
-      index.surahs
-        .map(
-          (s) => `<option value="${locate(s.start)}">${esc(s.name)}</option>`,
-        )
-        .join("") +
-      index.parts
-        .map((s) => `<option value="${locate(s.start)}">الجزء ${s.id}</option>`)
-        .join("") +
-      "</select>" +
+      '<div class="grid">' +
+      btn("الأجزاء", () => show(false), "btn alt") +
+      btn("السور", () => show(true), "btn alt") +
+      '</div><input type="search" id="surahSearch" placeholder="ابحث باسم السورة" hidden><div class="stack" id="bookList"></div>' +
       btn(
         "بداية ختمة جديدة",
         () => {
           if (confirm("تصفير تقدم الختمة؟")) {
             localStorage[k] = 1;
-            localStorage[done] = 0;
-            reading();
+            localStorage[local("partMask")] = 0;
+            return reading();
           }
         },
         "btn alt",
@@ -1436,11 +1656,57 @@ async function reading() {
       link(
         "مصحف المدينة · مجمع الملك فهد",
         "https://qurancomplex.gov.sa/mushaf-printing",
+      ) +
+      link(
+        "فهرس السور والأجزاء · تنزيل",
+        "https://tanzil.net/docs/Quran_Metadata",
       ),
   );
-  $("#surah").onchange = (e) => {
-    if (+e.target.value) read(+e.target.value);
-  };
+  const query = $("#surahSearch");
+  function show(surahs) {
+    query.hidden = !surahs;
+    $("#bookList").innerHTML = surahs
+      ? index.surahs
+          .filter((t) =>
+            normalizeQuery(t.name).includes(normalizeQuery(query.value)),
+          )
+          .map((t) =>
+            feature("سورة " + t.name, t.count + " آية", "book-open", () =>
+              read(locate(t.start)),
+            ),
+          )
+          .join("") || empty("لا توجد سورة بهذا الاسم.")
+      : index.parts
+          .map((t) => {
+            const done = mask & (1 << (t.id - 1));
+            return (
+              '<div class="row">' +
+              feature(
+                "الجزء " + t.id,
+                done ? "مكتمل" : "اقرأ الجزء",
+                done ? "check" : "book-open",
+                () => read(locate(t.start)),
+              ) +
+              btn(
+                (done ? "إلغاء إتمام الجزء " : "إتمام الجزء ") + t.id,
+                () => {
+                  localStorage[local("partMask")] =
+                    partMask() ^ (1 << (t.id - 1));
+                  const y = sheet.scrollTop;
+                  reading().then(() => (sheet.scrollTop = y));
+                },
+                "round",
+                done ? "circle-check" : "circle",
+              ) +
+              "</div>"
+            );
+          })
+          .join("");
+    paint();
+    clean();
+  }
+  query.oninput = () => show(true);
+  show(false);
 }
 async function read(p) {
   const id = ++readerID,
@@ -1511,7 +1777,35 @@ async function read(p) {
         .join(" ") +
       "</div>";
   }
-  if (id === readerID && paper.isConnected) localStorage[k] = p;
+  if (id === readerID && paper.isConnected) {
+    localStorage[k] = p;
+    const first = index.parts.filter((t) => t.start <= verse).at(-1).id;
+    const last = index.parts
+      .filter((t) => t.start <= (index.pageStarts[p] || 6237) - 1)
+      .at(-1).id;
+    const actions = document.createElement("details");
+    actions.innerHTML =
+      "<summary>خيارات المصحف</summary>" +
+      stack(
+        btn("تكبير الصفحة", () => paper.classList.toggle("zoom"), "btn alt") +
+          form(
+            field(
+              "انتقل إلى صفحة",
+              "page",
+              "number",
+              p,
+              'min="1" max="604" required',
+            ),
+            "انتقال",
+            (v) => read(+v.page),
+          ) +
+          index.parts
+            .filter((t) => t.id >= first && t.id <= last)
+            .map((t) => partAction(t.id, () => read(p)))
+            .join(""),
+      );
+    paper.parentNode.append(actions);
+  }
 }
 async function disablePush() {
   if (!("serviceWorker" in navigator) || !window.PushManager) return;

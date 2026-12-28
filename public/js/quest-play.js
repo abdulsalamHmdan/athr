@@ -137,8 +137,10 @@ function games() {
       quiz(),
     ) +
     (cfg.competitionsEnabled
-      ? feature("مسابقات الأثر", "جدول المسابقات والنتائج", "trophy", schedule)
-      : empty("المسابقات المباشرة غير متاحة حاليًا")) +
+      ? '<div class="stack" id="schedule" aria-live="polite">جارٍ تحميل المواعيد…</div>'
+      : empty(
+          "المسابقات قريبًا · ستظهر مواعيد المسابقات عند إتاحتها في أثر.",
+        )) +
     (cfg.gameEnabled
       ? "<h2>ألعاب التدريب</h2>" +
         feature(
@@ -172,32 +174,46 @@ const states = {
   published: "النتائج",
 };
 async function schedule() {
-  const rows = await api("competitions/upcoming");
-  modal(
-    "مسابقات الأثر",
-    rows
-      .map((c) =>
-        feature(
-          c.title,
-          [
-            states[c.state],
-            date(c.scheduledAt),
-            num(c.rewardPool) + " نقطة",
-            c.questionCount + " أسئلة",
-          ].join(" · "),
-          "trophy",
-          () => contest(c.id),
-        ),
-      )
-      .join("") || empty("لا توجد مسابقة مجدولة حاليًا"),
-  );
+  const list = $("#schedule");
+  if (!list) return;
+  try {
+    const rows = await api("competitions/upcoming");
+    if (!list.isConnected) return;
+    list.innerHTML =
+      rows
+        .map((c) =>
+          feature(
+            c.title,
+            [
+              states[c.state],
+              date(c.scheduledAt),
+              num(c.rewardPool) + " نقطة",
+              c.questionCount + " أسئلة",
+            ].join(" · "),
+            "trophy",
+            () => contest(c.id),
+          ),
+        )
+        .join("") || empty("لا توجد مسابقة مجدولة حاليًا");
+  } catch (e) {
+    if (!list.isConnected) return;
+    list.innerHTML =
+      empty(e.message) + btn("إعادة المحاولة", schedule, "btn alt");
+  }
+  paint();
+  clean();
 }
 async function contest(id) {
   const path = "competitions/" + id + "/";
   let active = true,
+    version = 0,
     waiting = false;
+  modal("مسابقات الأثر", empty("جارٍ تحميل المسابقة…"));
+  stopSheet = () => (active = false);
   async function act(route, v = {}) {
+    if (waiting || !active) return;
     waiting = true;
+    version++;
     clearTimeout(timer);
     try {
       await api(path + route, v);
@@ -208,8 +224,18 @@ async function contest(id) {
   }
   async function sync() {
     if (!active || waiting) return;
-    const c = await api(path + "snapshot");
-    if (!active || waiting) return;
+    const v = ++version;
+    let c;
+    try {
+      c = await api(path + "snapshot");
+    } catch (e) {
+      if (!active || v !== version) return;
+      stopSheet = () => {};
+      modal("مسابقات الأثر", empty(e.message) + btn("إعادة المحاولة", sync));
+      stopSheet = () => (active = false);
+      return;
+    }
+    if (!active || waiting || v !== version) return;
     const q = c.question;
     let html = card(
       '<div class="row"><b>' +
@@ -292,10 +318,12 @@ async function contest(id) {
           "</div>",
       )
       .join("");
+    const scroll = sheet.scrollTop;
     stopSheet = () => {};
     modal(c.title, html);
+    sheet.scrollTop = scroll;
     stopSheet = () => (active = false);
-    if (c.state !== "published")
+    if (!["published", "cancelled"].includes(c.state))
       timer = setTimeout(() => sync().catch((e) => note(e.message)), 2200);
   }
   await sync();
@@ -467,40 +495,66 @@ function numbers() {
   }
   draw();
 }
+
+let soundContext;
+function gameFeedback(win) {
+  if (localStorage[local("haptic")] !== "off")
+    navigator.vibrate?.(win ? 45 : 9);
+  try {
+    if (localStorage[local("sound")] === "off" || !window.AudioContext) return;
+    const c = (soundContext ??= new AudioContext()),
+      osc = c.createOscillator(),
+      gain = c.createGain();
+    osc.frequency.value = win ? 820 : 380;
+    const end = c.currentTime + (win ? 0.24 : 0.06);
+    gain.gain.setValueAtTime(0.05, c.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.connect(gain).connect(c.destination);
+    osc.start();
+    osc.stop(end);
+  } catch {}
+}
 function stages() {
-  const g = data.gameProgress;
+  const g = data.gameProgress,
+    i = Math.min(11, Math.max(0, g.unlockedLevel - 1)),
+    challenge = localStorage[local("style")] === "challenge";
+  function openLevel(j) {
+    modal(
+      levels[j].title,
+      btn("لعب هادئ", () => pipes(j, false)) +
+        btn(
+          "تحدّي الوقت · " + levels[j].time + " ث",
+          () => pipes(j, true),
+          "btn alt",
+        ),
+    );
+  }
   modal(
     "مسار الماء",
-    card(
-      "أشجار الواحة · " +
-        num(g.treesGrown) +
-        "<br>المراحل المكتملة · " +
-        num(g.totalPuzzlesSolved),
-    ) +
-      '<p>أوصل الماء من القطرة إلى الشجرة بتدوير الأنابيب</p><div class="grid">' +
+    `<div class="card water"><h2>أوصل الماء إلى الشتلة</h2><span>كل مرحلة جديدة تنبت شجرة في واحتك.</span><svg viewBox="0 0 320 72"><path d="M12 43Q85 80 172 39T308 15" stroke="#8de3ce" fill="none" stroke-width="5"/><circle cx="12" cy="43" r="6" fill="white"/><circle cx="308" cy="15" r="6" fill="white"/></svg><div class="row"><b>أشجار الواحة</b>${num(g.treesGrown)}</div></div>` +
+      card(
+        "<small>المرحلة التالية</small><h2>" +
+          num(i + 1) +
+          " · " +
+          esc(levels[i].title) +
+          "</h2>" +
+          btn("ابدأ اللعب", () => pipes(i, challenge), "btn", "play"),
+      ) +
+      '<div class="row"><h2>المراحل</h2>' +
+      btn(
+        challenge ? "تحدّي الوقت" : "النمط الهادئ",
+        () => {
+          localStorage[local("style")] = challenge ? "calm" : "challenge";
+          stages();
+        },
+        "link",
+      ) +
+      '</div><div class="levels">' +
       levels
-        .map((l, i) =>
-          i < g.unlockedLevel
-            ? btn(
-                i +
-                  1 +
-                  " · " +
-                  l.title +
-                  " " +
-                  "★".repeat(g.bestStarsByLevel?.[i + 1] || 0),
-                () =>
-                  modal(
-                    l.title,
-                    btn("لعب هادئ", () => pipes(i, false)) +
-                      btn(
-                        "تحدّي الوقت · " + l.time + " ث",
-                        () => pipes(i, true),
-                        "btn alt",
-                      ),
-                  ),
-                "btn alt",
-              )
-            : "<button disabled>🔒 " + esc(l.title) + "</button>",
+        .map((l, j) =>
+          j < g.unlockedLevel
+            ? `<button ${bind(() => openLevel(j))}>${j + 1}<br>${esc(l.title)}<small>${[1, 2, 3].map((k) => (g.bestStarsByLevel?.[j + 1] >= k ? "★" : "☆")).join("")}</small></button>`
+            : `<button disabled>🔒 ${j + 1}<br>${esc(l.title)}</button>`,
         )
         .join("") +
       "</div>",
@@ -549,6 +603,7 @@ function pipes(i, challenge) {
           wet.add(y);
       }
     if (wet.has(goal)) {
+      gameFeedback(true);
       const sec = elapsed(),
         ratio = 1 - sec / time;
       const stars = challenge
@@ -598,6 +653,7 @@ function pipes(i, challenge) {
                 () => {
                   if (ports.length < 2) return;
                   cells[x].ports = rotate(ports);
+                  gameFeedback(false);
                   moves++;
                   return draw();
                 },
@@ -636,28 +692,40 @@ tab = { create: "boxes", funds: "boxes", prizes: "store" }[requested] || "home";
 start().then(() => {
   if (data && requested === "create") createBox();
 });
-async function refresh() {
-  if (document.hidden || !data || sheet.open) return;
+let refreshing = false;
+async function refresh(quiet = false) {
+  if (document.hidden || !data || sheet.open || refreshing) return;
+  const previous = data;
+  refreshing = true;
   try {
-    cfg = await api("config");
-    await load();
+    const next = await api("config");
+    if (previous !== data || sheet.open) return;
+    const changed = JSON.stringify(cfg) !== JSON.stringify(next);
+    cfg = next;
+    if (!cfg.enabled) {
+      render();
+      return;
+    }
+    if (!quiet || changed) {
+      await load();
+      return;
+    }
+    const remote = await api(amb + "studio");
+    if (previous !== data || sheet.open) return;
+    if (
+      JSON.stringify([studio.central, studio.layout, studio.copy]) !==
+      JSON.stringify([remote.central, remote.layout, remote.copy])
+    ) {
+      studio = remote;
+      render();
+    }
   } catch (e) {
-    if (e.status !== 401) note(e.message);
+    if (!quiet && e.status !== 401) note(e.message);
+  } finally {
+    refreshing = false;
   }
 }
-setInterval(async () => {
-  if (!document.hidden && data && !sheet.open)
-    try {
-      const s = await api(amb + "studio");
-      if (
-        JSON.stringify([studio.central, studio.layout, studio.copy]) !==
-        JSON.stringify([s.central, s.layout, s.copy])
-      ) {
-        studio = s;
-        render();
-      }
-    } catch {}
-}, 30000);
+setInterval(() => refresh(true), 30000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refresh();
 });
