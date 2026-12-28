@@ -38,8 +38,17 @@ mongoose
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+app.use("/mobile-console",express.json({limit:"1mb"}),require("./routes/atharAndroid"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.get('/manifest.webmanifest',(req,res,next)=>{
+  res.vary('Cookie').set("Cache-Control","private, no-store");
+  const tone=/(?:^|; *)atharIcon=(plum|ocean|clay)(?:;|$)/.exec(req.get('cookie')||'')?.[1];
+  if(!tone)return next();
+  const m=JSON.parse(require('fs').readFileSync(path.join(__dirname,'public/manifest.webmanifest'),'utf8'));
+  for(const icon of m.icons)icon.src=icon.src.replace('/athar-', '/'+tone+'-');
+  res.type('application/manifest+json').send(JSON.stringify(m));
+});
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use(

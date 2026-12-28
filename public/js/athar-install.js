@@ -19,7 +19,12 @@
         path=saved.path;params=new URLSearchParams(saved.params);
       }
     }catch{}
-    if (path==="/") path="/login";
+    if(!["/signup","/forgot-password"].includes(path)){
+      if(path==="/ambassador/create-fund")params.set("tab","create");
+      if(path==="/ambassador/fund")params.set("tab","funds");
+      if(path.includes("prizes"))params.set("tab","prizes");
+      return location.replace("/mobile-console/run?"+params.toString());
+    }
     params.set("_pwa","1");
     location.replace(path+"?"+params.toString());
   }
