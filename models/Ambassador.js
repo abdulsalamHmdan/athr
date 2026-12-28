@@ -6,6 +6,7 @@ const AmbassadorSchema = new mongoose.Schema(
     atharSignupInvite: {
       type: new mongoose.Schema({
         inviter: { type: mongoose.Schema.Types.ObjectId, required: true },
+        viaPhone: Boolean,
         phoneHash: { type: String, required: true },
         expiresAt: { type: Date, required: true },
       }, { _id: false }),

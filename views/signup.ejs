@@ -186,7 +186,12 @@
     formCard.style.display = "none";
     otpCard.style.display = "none";
     doneCard.style.display = "block";
-    document.getElementById("inviteSaved").hidden = !data.invitePending;
+    const saved = document.getElementById("inviteSaved");
+    saved.hidden = !data.invitePending;
+    if (data.phoneReservation && data.verified) {
+      saved.querySelector("p").textContent = "تم ربط دعوة أثر برقم جوالك تلقائيًا.";
+      if (/Android/i.test(navigator.userAgent)) saved.querySelector("a").hidden = true;
+    }
     if (data.verified === false) {
       document.getElementById("doneMsg").textContent =
         (data.notice || "تم إنشاء الحساب بدون تحقق واتساب، حسابك مفعّل لكن غير متحقق منه.") +

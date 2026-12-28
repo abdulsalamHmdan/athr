@@ -29,6 +29,12 @@ function generateNumericCode(len) {
 }
 
 async function finalizeSignup(req, pending, isVerified) {
+  const phoneHash = crypto.createHash("sha256").update(pending.phone).digest("hex");
+  const reserved = await Ambassador.db.db.collection("atharinvitephones").findOne({
+    _id: phoneHash, expiresAt: { $gt: new Date() }
+  });
+  // Only verified phone reservations can follow the user across browsers.
+  if (reserved) pending.inviter = reserved.inviter;
   const amb = await Ambassador.create({
     name: pending.name,
     phone: pending.phone,
@@ -40,13 +46,20 @@ async function finalizeSignup(req, pending, isVerified) {
     // Keep the inviter separate from the new user's own private entry link.
     ...(pending.inviter ? { atharSignupInvite: {
       inviter: pending.inviter,
-      phoneHash: crypto.createHash("sha256").update(pending.phone).digest("hex"),
-      expiresAt: new Date(Date.now() + 30 * 86400000),
+      phoneHash,
+      viaPhone: !!reserved,
+      expiresAt: reserved?.expiresAt || new Date(Date.now() + 30 * 86400000),
     } } : {}),
     isVerified: !!isVerified,
     verifiedAt: isVerified ? new Date() : null,
   });
 
+  if (reserved) {
+    pending.phoneReservation = true;
+    await Ambassador.db.db.collection("atharinvitephones").deleteOne({
+      _id: phoneHash, verifiedAt: reserved.verifiedAt
+    }).catch(() => console.warn("Reservation expiry deferred"));
+  }
   req.session.ambassadorId = amb._id;
   req.session.ambassadorName = amb.name || "السفير";
 
@@ -151,7 +164,7 @@ router.post("/signup", async (req, res) => {
       ok: true,
       requiresOtp: false,
       verified: false,
-      invitePending: !!pending.inviter,
+      phoneReservation: !!pending.phoneReservation, invitePending: !!pending.inviter,
       referralLink: link,
       referralCode: pending.referralCode,
       notice: "تم إنشاء حسابك دون تحقق واتساب، حسابك مفعّل لكن غير متحقق منه.",
@@ -199,7 +212,7 @@ router.post("/signup/verify-otp", async (req, res) => {
     return res.json({
       ok: true,
       verified: true,
-      invitePending: !!pending.inviter,
+      phoneReservation: !!pending.phoneReservation, invitePending: !!pending.inviter,
       referralLink: link,
       referralCode: pending.referralCode,
     });
@@ -226,7 +239,7 @@ router.post("/signup/resend-otp", async (req, res) => {
         ok: true,
         fallback: true,
         verified: false,
-        invitePending: !!pending.inviter,
+        phoneReservation: !!pending.phoneReservation, invitePending: !!pending.inviter,
         referralLink: link,
         referralCode: pending.referralCode,
         notice: "خدمة واتساب غير متاحة، تم إنشاء الحساب بدون تحقق.",
