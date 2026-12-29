@@ -1211,7 +1211,7 @@ function createBox(o, preview = false) {
               `<option value="${Number(p.id)}" ${p.id === o?.productID ? "selected" : ""}>${esc(p.name)}</option>`,
           )
           .join("") +
-        '</select></label><label>المستهدف<select name="target" id="target"></select></label>' +
+        '</select></label><div id="portfolio" hidden></div><label>المستهدف<select name="target" id="target"></select></label>' +
         field("اسم الصندوق", "title", "text", "", 'required maxlength="200"') +
         field(
           "باسم من؟ (اختياري)",
@@ -1240,6 +1240,7 @@ function createBox(o, preview = false) {
             ...v,
             target: +v.target,
             productID: +v.productID,
+            destinationID: +v.productID === 22 && v.destinationID ? +v.destinationID : undefined,
             sourceBoxID: o?.boxID,
             outreachSourceBoxID: v.outreach ? o?.boxID : undefined,
           },
@@ -1252,7 +1253,25 @@ function createBox(o, preview = false) {
       },
     ),
   );
-  const update = () =>
+  const update = () => {
+    const portfolio = $("#portfolio");
+    const product = products.find((p) => +p.id === +$("#product").value);
+    portfolio.replaceChildren();
+    portfolio.hidden = +product.id !== 22 || !product.destinations?.length;
+    if (!portfolio.hidden) {
+      portfolio.innerHTML = '<label>الدار أو المجمع (اختياري)<input type="search" autocomplete="off" placeholder="ابحث باسم الدار أو المجمع"></label>' +
+        '<label><select name="destinationID" aria-label="اختر الدار أو المجمع"></select></label><small role="status"></small>';
+      const input = portfolio.querySelector("input"), list = portfolio.querySelector("select");
+      const normalize = s => s.replace(/[ً-ٟـ\s]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+      const filterOptions = () => {
+        const matches = product.destinations.filter(d => normalize(d.name).includes(normalize(input.value)));
+        list.replaceChildren(new Option("بدون تحديد", ""));
+        for (const d of matches) list.add(new Option(d.name, d.id));
+        portfolio.querySelector("small").textContent = matches.length ? "" : "لا توجد نتائج";
+      };
+      input.oninput = filterOptions;
+      filterOptions();
+    }
     ($("#target").innerHTML = products
       .find((p) => +p.id === +$("#product").value)
       .amounts.map(
@@ -1260,6 +1279,7 @@ function createBox(o, preview = false) {
           `<option value="${Number(x)}" ${o?.target === x ? "selected" : ""}>${num(x)} ر.س</option>`,
       )
       .join(""));
+  };
   if (preview) {
     for (const child of sheet.querySelectorAll("input"))
       child.closest("label").remove();
