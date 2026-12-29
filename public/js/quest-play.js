@@ -706,8 +706,8 @@ async function refresh(quiet = false) {
     const remote = await api(amb + "studio");
     if (previous !== data || sheet.open) return;
     if (
-      JSON.stringify([studio.central, studio.layout, studio.copy]) !==
-      JSON.stringify([remote.central, remote.layout, remote.copy])
+      JSON.stringify([studio.central, studio.layout, studio.copy, studio.services]) !==
+      JSON.stringify([remote.central, remote.layout, remote.copy, remote.services])
     ) {
       studio = remote;
       render();
