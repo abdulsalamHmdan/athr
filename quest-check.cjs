@@ -44,6 +44,8 @@ assert.doesNotMatch(missions(),/مستلمة/)
 finished=true;assert.match(missions(),/مستلمة/);assert.doesNotMatch(missions(),/نشاط يومي/)
 assert.match(store(),/قريبًا/)
 assert.doesNotMatch(boxes(),/صندوق جديد/)
+assert.ok(boxes().includes('id="search"') && boxes().indexOf('id="search"')<boxes().indexOf('الفرص'))
+cfg.boxesEnabled=true;assert.match(boxes(),/aria-label="صندوق جديد"/)
 assert.match(home(),/عمليات تبرع/)
 assert.doesNotMatch(games(),/مسار الماء/)
 cfg.gameEnabled=true;assert.match(games(),/مسار الماء/)
@@ -67,3 +69,30 @@ for(const [question,choices,correct] of bank)assert.ok(choices[correct])
 console.log(
   "OK: activity boundaries, search, sort, missions, feature flags, parts, 12 water routes, 5 practice questions",
 );
+
+// Only the matching visible console tab may be opened by an Android shortcut.
+for (const [installed, hidden, hash, expected] of [
+  [true, false, "#boxes", 1],
+  [true, true, "#boxes", 0],
+  [true, false, "#grants", 0],
+  [false, false, "#boxes", 0],
+]) {
+  let clicks = 0;
+  const callbacks = [];
+  vm.runInNewContext(read("console-entry"), {
+    document: {
+      documentElement: {},
+      querySelectorAll: () => [{
+        dataset: { tab: "boxes" }, hidden, classList: { contains: () => false },
+        click: () => clicks++,
+      }],
+    },
+    location: { pathname: "/mobile-console/console", hash, replace() {} },
+    matchMedia: () => ({ matches: installed, addEventListener() {} }),
+    addEventListener: (event, fn) => { if (event === "pageshow") callbacks.push(fn); },
+    navigator: { userAgent: "Android" },
+  });
+  callbacks.forEach((fn) => fn());
+  assert.equal(clicks, expected);
+}
+console.log("OK: standalone admin navigation, hidden tab and unknown target");

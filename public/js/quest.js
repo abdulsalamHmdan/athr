@@ -12,7 +12,7 @@ const host = "https://radeef.zeyadalsaloum.sbs/athar",
 const esc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
   num = (v) =>
-    Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }),
+    Number(v || 0).toLocaleString("ar-EG", { maximumFractionDigits: 2 }),
   date = (v) =>
     new Date(v).toLocaleString("ar-SA-u-ca-gregory", {
       dateStyle: "short",
@@ -105,11 +105,23 @@ function closeSheet() {
   sheet.className = "";
   clean();
 }
+function heading(title, subtitle, symbol) {
+  return `<div class="heading"><span class="icon">${icon(symbol)}</span><div><h1>${text(title)}</h1>${subtitle ? "<p>"+text(subtitle)+"</p>" : ""}</div></div>`;
+}
 function modal(title, html) {
   closeSheetBeforeRender();
+  const page = data && !["صندوق جديد","إنشاء صندوق","ملخص أثرك","تأكيد رقم الجوال"].includes(title);
+  sheet.dataset.kind = page ? "page" : "sheet";
+  sheet.dataset.screen = title;
+  const play = {
+    "ذاكرة الواحة":["brain","اعثر على البطاقات المتطابقة"],
+    "ترتيب الإشارات":["sparkles","احفظ الرموز وأعد ترتيبها"],
+    "الرقم المطلوب":["hash","اجمع الأرقام لبلوغ الهدف"]
+  };
+  const intro = Object.hasOwn(play,title) ? heading(title,play[title][1],play[title][0]) : "";
   sheet.innerHTML =
-    `<div class="row"><h2>${text(title)}</h2>${btn("إغلاق", closeSheet, "round", "x")}</div>` +
-    stack(html);
+    `<div class="row bar">${btn("إغلاق", closeSheet, "round", page ? "chevron-right" : "x")}<h2>${text(title)}</h2></div>` +
+    stack(intro + html) + (page && nav.innerHTML ? "<nav>"+nav.innerHTML+"</nav>" : "");
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   paint();
@@ -190,11 +202,12 @@ function login() {
   studio = {};
   opened = false;
   closeSheet();
+  main.dataset.tab = "login";
   nav.innerHTML = head.innerHTML = "";
   main.innerHTML =
-    `<div class="center"><img src="/img/athar-192.png" width="88" alt=""><h1>أثر</h1><p>تابع صناديقك وتبرعاتك ومهامك.</p></div>` +
+    `<div class="welcome"><span>${icon("leaf")}</span><h1>أثر</h1><p>تابع صناديقك وتبرعاتك ومهامك.</p></div>` +
     card(
-      "<h2>تسجيل الدخول</h2>" +
+      "<h2>تسجيل الدخول</h2><p>أدخل رقم جوالك المسجل في نقاط الأثر، يصلك رمز التحقق.</p>" +
         form(
           field(
             "رقم الجوال",
@@ -213,7 +226,7 @@ function login() {
               .join(
                 "",
               )}<option value="password">كلمة المرور</option></select></label><div id="password"></div>`,
-          "متابعة",
+          "طلب رمز واتساب",
           async (f) => {
             const phone = f.phone
               .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 1632)
@@ -258,11 +271,16 @@ function login() {
         '<a class="btn alt" href="/signup">إنشاء حساب سفير</a><a class="link" href="/forgot-password">نسيت كلمة المرور؟</a>',
     ) +
     link("سياسة الخصوصية", cfg.privacyURL);
-  $("select").onchange = (e) =>
-    ($("#password").innerHTML =
-      e.target.value === "password"
+  const channel = $("select");
+  channel.onchange = () => {
+    $("main form [type=submit]").textContent = channel.value === "password" ? "تسجيل الدخول" : channel.value === "sms" ? "طلب رمز برسالة نصية" : "طلب رمز واتساب";
+    $("#password").innerHTML =
+      channel.value === "password"
         ? field("كلمة المرور", "password", "password")
-        : "");
+        : "";
+  };
+  channel.onchange();
+  paint();
   clean();
 }
 async function signIn(path, body) {
@@ -373,6 +391,7 @@ function render() {
     "</b>" +
     btn("حسابي", profile, "round", "circle-user-round");
   if (tab !== "home") head.innerHTML = "";
+  main.dataset.tab = tab;
   main.innerHTML = Object.hasOwn(tabs, tab)
     ? { home, missions, game: games, boxes, store }[tab]()
     : btn("العودة للرئيسية", () => go("home"), "link", "chevron-right") +
@@ -729,9 +748,9 @@ function playOptions() {
 function profile() {
   const p = data.profile;
   modal(
-    "حسابي",
+    "الملف الشخصي",
     card(
-      "<h2>" +
+      `<div class="avatar">${esc(Array.from(p.name || "أ")[0])}</div><h2>` +
         esc(p.name) +
         "</h2>" +
         meter(p.levelProgress, 1) +
@@ -739,14 +758,15 @@ function profile() {
         num(p.level),
     ) +
       adminEntry("profile") +
+      feature("دعوة سفير", "شارك رابطك وكود دعوتك", "send", invite) +
+      feature("لون التطبيق وأيقونته", "خصّص مظهر أثر", "palette", () => appearance()) +
       feature(
         "أسلوب اللعب",
         "النمط والأصوات والاهتزاز",
         "settings-2",
         playOptions,
       ) +
-      feature("خصّص مظهر أثر", "ألوان التطبيق", "palette", () => appearance()) +
-      feature("دعوة سفير", "شارك رابطك وكود دعوتك", "send", invite) +
+
       feature(
         "أداء السفير",
         "متابعة الأداء والتقدم",
@@ -808,12 +828,12 @@ function appearance(
   theme(color);
   modal(
     "خصّص مظهر أثر",
-    card('<div class="center big">أثر</div>') +
+    `<div class="preview"><img width="56" src="/img/${launcher==="oasis"?"athar":launcher}-192.png" alt="">معاينة التطبيق</div>` +
       '<h3>لون التطبيق</h3><div class="grid">' +
       Object.entries(tones)
         .map(
           ([k, v]) =>
-            `<button class="btn" style="background:#${v[1]}" ${bind(() => appearance(k, launcher))}>${color === k ? "✓ " : ""}${v[0]}</button>`,
+            `<button class="btn choice" aria-pressed="${color===k}" style="--swatch:#${v[1]}" ${bind(() => appearance(k, launcher))}>${color === k ? "✓ " : ""}${v[0]}</button>`,
         )
         .join("") +
       '</div><h3>أيقونة التطبيق</h3><div class="grid">' +
@@ -860,7 +880,7 @@ function missions() {
     (m) => (m.state === "claimed") === finished,
   );
   return (
-    "<div><h1>مهام الأثر</h1><p>أنشطة قصيرة تربط اللعب بالعمل الحقيقي</p></div>" +
+    heading("مهام الأثر","أنشطة قصيرة تربط اللعب بالعمل الحقيقي","list-checks") +
     (studio.central?.contentApprover
       ? feature(
           "مراجعة المحتوى",
@@ -1071,7 +1091,8 @@ function boxes() {
       .join("");
   return (
     adminEntry("boxes") +
-    `<div class="row"><h1>صناديقي</h1><div class="row">${cfg.boxesEnabled ? btn("صندوق جديد", () => createBox(), "btn compact", "plus") : ""}${btn("تحديث", refresh, "round", "refresh-cw")}</div></div>` +
+    `<div class="row"><h1>صناديقي</h1><div class="row">${cfg.boxesEnabled ? btn("صندوق جديد", () => createBox(), "round", "plus") : ""}${btn("تحديث", refresh, "round", "refresh-cw")}</div></div>` +
+    `<input id="search" type="search" placeholder="ابحث باسم الصندوق" aria-label="ابحث باسم الصندوق" value="${esc(search)}">` +
     feature("الفرص", "خطوات مقترحة لصناديقك", "sparkles", ideas) +
     (!cfg.boxesEnabled && cfg.boxProducts?.length
       ? feature(
@@ -1092,7 +1113,7 @@ function boxes() {
           })}>${k === "الكل" ? "كل الصناديق" : k}<b>${counts[k]}</b></button>`,
       )
       .join("") +
-    `</div><input id="search" type="search" placeholder="ابحث باسم الصندوق" aria-label="ابحث باسم الصندوق" value="${esc(search)}"><div class="row box-tools"><select id="boxFilter" aria-label="الحالة">${choose(Object.fromEntries(Object.keys(counts).map((k) => [k, k === "الكل" ? "الحالة" : k])), filter)}</select><select id="sort" aria-label="ترتيب الصناديق">${choose({ newest: "الأحدث", raised: "الأعلى تبرعًا", name: "الاسم" }, boxOrder)}</select></div><div class="stack" id="results">${boxList()}</div>`
+    `</div><div class="row box-tools"><select id="boxFilter" aria-label="الحالة">${choose(Object.fromEntries(Object.keys(counts).map((k) => [k, k === "الكل" ? "الحالة" : k])), filter)}</select><select id="sort" aria-label="ترتيب الصناديق">${choose({ newest: "الأحدث", raised: "الأعلى تبرعًا", name: "الاسم" }, boxOrder)}</select></div><div class="stack" id="results">${boxList()}</div>`
   );
 }
 function shareable(b) {
@@ -1107,14 +1128,18 @@ function shareable(b) {
 function boxDetail(b) {
   const label = status(b);
   modal(
-    b.title,
+    "تفاصيل الصندوق",
+    `<div class="fund-title"><b class="pill">${esc(label)}</b><h1>${esc(b.title)}</h1></div>` +
     card(
       `<div class="row"><b>${label}</b><small>${b.createdAt ? date(b.createdAt) : ""}</small></div><p>${esc(b.deceasedName)}</p>${meter(b.raised, b.target)}<h2>${num(b.raised)} من ${num(b.target)} ر.س</h2><p>المتبقي ${num(Math.max(0, b.target - b.raised))} ر.س · ${num(b.donors)} عملية تبرع</p>`,
     ) +
       (b.outreachRequested ? empty("طُلب التواصل مع المستفيد") : "") +
       (shareable(b)
         ? btn("مشاركة الصندوق", () => share(b), "btn", "share-2") +
-          link("فتح الصندوق", b.shareURL)
+          '<div class="grid">'+btn("نسخ الرابط",async()=>{
+            await navigator.clipboard.writeText(new URL(b.shareURL,host+"/").href);
+            note("تم نسخ الرابط");
+          },"btn alt","copy")+link("فتح صفحة التبرع", b.shareURL)+"</div>"
         : label === "بانتظار التأكيد"
           ? empty("يظهر رابط الصندوق بعد تأكيد إنشائه. لا تعد إنشاءه.")
           : "") +
@@ -1208,15 +1233,8 @@ function createBox(o, preview = false) {
   modal(
     preview ? "معاينة إنشاء صندوق" : "صندوق جديد",
     form(
-      '<label>المشروع<select name="productID" id="product">' +
-        products
-          .map(
-            (p) =>
-              `<option value="${Number(p.id)}" ${p.id === o?.productID ? "selected" : ""}>${esc(p.name)}</option>`,
-          )
-          .join("") +
-        '</select></label><div id="portfolio" hidden></div><label>المستهدف<select name="target" id="target"></select></label>' +
-        field("اسم الصندوق", "title", "text", "", 'required maxlength="200"') +
+      '<div class="preview">سيظهر رابط التبرع بعد إنشاء الصندوق وتأكيده.</div><h2>بيانات الصندوق</h2>' +
+      field("اسم الصندوق", "title", "text", "", 'required maxlength="200"') +
         field(
           "باسم من؟ (اختياري)",
           "deceasedName",
@@ -1234,7 +1252,15 @@ function createBox(o, preview = false) {
               "tel",
               "",
               'dir="ltr"',
-            )),
+            )) +
+      '<h2>هدف التبرع</h2><label>مجال التبرع<select name="productID" id="product">' +
+        products
+          .map(
+            (p) =>
+              `<option value="${Number(p.id)}" ${p.id === o?.productID ? "selected" : ""}>${esc(p.name)}</option>`,
+          )
+          .join("") +
+        '</select></label><div id="portfolio" hidden></div><label>المستهدف<select name="target" id="target"></select></label>',
       "إنشاء الصندوق",
       async (v) => {
         if (preview || !cfg.boxesEnabled) return;
@@ -1327,7 +1353,7 @@ function store() {
       btn("طلباتي", orders, "btn alt")
     );
   return (
-    "<div><h1>متجر المكافآت</h1><p>استبدل إنجازاتك الموثّقة بمنتجات عينية</p></div>" +
+    heading("متجر المكافآت","استبدل إنجازاتك الموثّقة بمنتجات عينية","shopping-bag") +
     '<div class="grid">' +
     stat("رصيد المتجر", data.profile.rewardPoints) +
     stat("نقاط التدريب", data.profile.gameSeeds) +
@@ -1453,26 +1479,51 @@ async function admin() {
       empty("سجّل الدخول مجددًا برمز تحقق لتفعيل صلاحيات الإدارة.") +
         btn("تسجيل الدخول مجددًا", logout),
     );
+  const account = data;
   const a = await api(central + "access");
+  const can = (right) => a.owner || a.scopes?.includes(right);
+  const panel = (right,title,sym,subtitle="",count=null) => {
+    if (!(right==="central" ? ["overview","performance","presence"].some(can) :
+          right==="grants" ? a.owner : can(right))) return "";
+    const badge = count==null ? `<span class="icon">${icon(sym)}</span>` :
+      `<b class="pill">${num(count)}</b>`;
+    return `<a class="feature" href="/mobile-console/console#${right}">${badge}<span class="grow">${text(title)}<small>${text(subtitle)}</small></span>${icon("chevron-left")}</a>`;
+  };
+  const group = (title,items) => items ? "<h2>"+text(title)+"</h2>"+items : "";
+  let summary = "";
+  if (can("overview")) {
+    try {
+      const {totals:t} = await api(central+"central");
+      if (t) {
+        const metrics = [["صندوق",t.count],["مكتمل",t.complete],["مستخدم",t.people]]
+          .filter(([,v])=>v!=null)
+          .map(([name,count])=>`<b>${num(count)}<small>${text(name)}</small></b>`).join("");
+        summary = `<section class="dashboard"><small>إجمالي تبرعات الصناديق</small><h1>${num(t.amount)} ريال</h1><div class="row">${metrics}</div></section>`+
+          group("بانتظارك",
+            panel("orders","طلبات بانتظار الاعتماد","package","",t.orders)+
+            panel("follow-up","متابعات متأخرة","bell","",t.late)+
+            panel("boxes","صناديق بانتظار التأكيد","gift","",t.pending));
+      }
+    } catch { summary=empty("تعذّر تحميل المؤشرات"); }
+  }
+  if (data !== account || !studio.central?.verified) return;
   modal(
     studio.central.title || "الإدارة المركزية",
-    (a.owner || a.scopes.includes("content")
-      ? feature(
-          "مراجعة المحتوى",
-          "النصوص والمهام والمشاركة",
-          "file-check",
-          () => content(),
-        )
-      : "") +
-      (a.pointTiers
-        ? feature(
-            "فئات النقاط",
-            "تعديل نقاط الفئات وعرض منتجاتها",
-            "layers",
-            tiers,
-          )
-        : "") +
-      '<a class="btn" href="/mobile-console/console">فتح لوحة الإدارة المركزية</a>',
+    summary +
+    group("السفراء",
+      panel("central","أداء السفراء","chart-column","المؤشرات والنشاط")+
+      panel("grants","الصلاحيات","users","إدارة صلاحيات السفراء")) +
+    group("المحتوى",
+      (can("content") ? feature("مراجعة المحتوى","النصوص والمهام والمشاركة","file-check",()=>content()) : "")+
+      panel("studio","استوديو أثر","palette")) +
+    group("العمل الميداني",
+      panel("boxes","الصناديق","gift")+panel("follow-up","المتابعة","bell")+
+      panel("missions","المهام","list-checks")+panel("competitions","المسابقات","trophy"))+
+    group("المتجر",
+      (a.pointTiers ? feature("فئات النقاط","تعديل نقاط الفئات وعرض منتجاتها","layers",tiers) : "")+
+      panel("products","المنتجات","shopping-bag")+panel("orders","الطلبات","package"))+
+    group("الإدارة",panel("settings","الإعدادات","settings")+panel("audit","سجل الإدارة","history"))+
+    '<a class="btn" href="/mobile-console/console">فتح لوحة الإدارة المركزية</a>',
   );
 }
 async function tiers() {
@@ -1671,7 +1722,7 @@ async function reading() {
   const locate = (start) => index.pageStarts.filter((v) => v <= start).length;
   modal(
     "ختمة رمضان",
-    card(
+    heading("ختمة رمضان","المصحف الكامل ومتابعة القراءة","book-open") + card(
       "<h3>وردك اليومي</h3>" +
         meter(count, 30) +
         "أتممت " +
@@ -1679,12 +1730,12 @@ async function reading() {
         " من 30 جزءًا" +
         btn("متابعة القراءة · صفحة " + page, () => read(page)),
     ) +
-      form(
+      '<details><summary>انتقل لصفحة</summary>' + form(
         field("انتقل لصفحة", "p", "number", page, 'min="1" max="604" required'),
         "فتح المصحف",
         (v) => read(+v.p),
       ) +
-      '<div class="grid">' +
+      '</details><div class="grid chapters">' +
       btn("الأجزاء", () => show(false), "btn alt") +
       btn("السور", () => show(true), "btn alt") +
       '</div><input type="search" id="surahSearch" placeholder="ابحث باسم السورة" hidden><div class="stack" id="bookList"></div>' +
@@ -1711,6 +1762,10 @@ async function reading() {
   const query = $("#surahSearch");
   function show(surahs) {
     query.hidden = !surahs;
+    sheet.querySelectorAll(".chapters button").forEach((button,i)=>{
+      button.classList.toggle("alt", Boolean(i)!==surahs);
+      button.setAttribute("aria-pressed",String(Boolean(i)===surahs));
+    });
     $("#bookList").innerHTML = surahs
       ? index.surahs
           .filter((t) =>
@@ -1761,14 +1816,17 @@ async function read(p) {
   const title =
     index.surahs.filter((s) => s.start <= verse).at(-1).name + " · " + p;
   modal(
-    title,
-    '<div class="paper"><small>جارٍ فتح المصحف…</small><canvas id="page"></canvas></div><div class="row">' +
-      (p > 1 ? btn("السابقة", () => read(p - 1), "btn alt") : "") +
-      btn("الفهرس", reading, "btn alt") +
-      (p < 604 ? btn("التالية", () => read(p + 1)) : "") +
+    "المصحف",
+    '<div class="paper"><small>جارٍ فتح المصحف…</small><canvas id="page"></canvas></div><div class="reader-controls">' +
+      (p > 1 ? btn("السابقة", () => read(p - 1), "round","chevron-right") : "<span></span>") +
+      btn("الصفحة "+num(p)+" من ٦٠٤", reading, "link") +
+      (p < 604 ? btn("التالية", () => read(p + 1),"round","chevron-left") : "<span></span>") +
       "</div>",
   );
   const paper = $(".paper");
+  paper.setAttribute("aria-label",title);
+  sheet.querySelector(".bar").insertAdjacentHTML("beforeend",btn("الفهرس",reading,"round","list"));
+  paint();
   paper.onclick = () => paper.classList.toggle("zoom");
   let x;
   paper.ontouchstart = (e) => (x = e.touches[0].clientX);

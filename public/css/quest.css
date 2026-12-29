@@ -582,3 +582,104 @@ main:has(#results) {
     font-size: 14px;
   }
 }
+
+/* Shared page geometry, including the nested destinations on Android. */
+body {padding-inline:16px}
+:root {font-size:16px;line-height:1.45}
+h1 {font-size:clamp(27px,7.6vw,34px)}
+h2 {font-size:21px}
+main {gap:16px}
+.card,.feature {border-radius:21px; padding:14px;gap:10px}
+.feature {min-height:70px}
+.heading,.preview {display:flex;align-items:center;gap:12px}
+.heading .icon {width:50px;height:50px;border-radius:16px}
+.heading p,.feature small {font-size:14px}
+.welcome,.preview {padding:24px;border-radius:26px;background:linear-gradient(135deg,var(--soft),color-mix(in srgb,var(--a) 18%,var(--bg)));color:var(--a)}
+.welcome span {display:grid;place-items:center;background:#f7e5bb;color:var(--ink);width:47px;height:47px;border-radius:16px;margin-bottom:12px}
+.welcome h1 {color:var(--ink);font-size:36px}
+.welcome p {margin-top:5px;color:var(--ink)}
+main[data-tab=login] {padding-top:max(20px,6vh)}
+main[data-tab=login] form [type=submit] {position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline:0;width:min(calc(100% - 32px),588px);margin:auto;z-index:1}
+main[data-tab=login] a.alt {background:white;box-shadow:inset 0 0 0 1px var(--line)}
+[data-tab=boxes] {gap:12px}
+[data-tab=boxes]> .row:first-child {align-items:flex-start;flex-direction:column-reverse}
+[data-tab=boxes]> .row:first-child>.row {align-self:flex-end;flex-direction:row-reverse}
+#search {border:0;background:color-mix(in srgb,var(--ink) 7%,var(--bg));border-radius:24px;min-height:44px}
+[data-tab=boxes]>.feature {min-height:55px;padding-block:7px}
+[data-tab=boxes]>.feature small {display:none}
+.box-tools select {background:transparent;border:0;font-weight:700;color:var(--a);padding:4px;min-height:44px}
+#results {gap:9px}
+#results .feature {min-height:60px}
+[data-tab=missions]>.grid,.stack:has(#bookList)>.grid {padding:3px;gap:3px;background:var(--line);border-radius:28px}
+[data-tab=missions]>.grid button,.stack:has(#bookList)>.grid button {min-height:42px;border-radius:24px;background:transparent;color:var(--ink)}
+[data-tab=missions]>.grid button:not(.alt),.stack:has(#bookList)>.grid button:not(.alt) {background:white;box-shadow:0 2px 4px #0001}
+.store-items .card {display:grid;grid-template-columns:66px minmax(0,1fr) auto;align-items:center;gap:6px 10px}
+.store-items .card>:first-child {grid-row:1/3;width:62px;height:62px;background:var(--soft);border-radius:16px;object-fit:contain;padding:6px;color:var(--a)}
+.store-items h3 {grid-column:2;font-size:16px}
+.store-items b {grid-column:2;color:var(--sub);font-size:14px}
+.store-items button {grid-column:3;grid-row:1/3;min-height:44px;padding:7px 11px;font-size:14px}
+.dashboard,.fund-title {display:grid;gap:12px;padding:17px;border-radius:23px}
+.dashboard {background:linear-gradient(140deg,var(--a),var(--ink));color:white}
+.dashboard small {color:inherit}
+.fund-title {justify-items:start;padding:6px 0}
+dialog[data-kind=page] {height:100dvh;max-height:100dvh;border-radius:0;padding:calc(9px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom));margin:auto;animation:none;overflow:auto}
+dialog[data-kind=page]::backdrop {background:var(--bg);backdrop-filter:none}
+dialog .bar {position:relative;min-height:48px}
+dialog .bar h2 {flex:1;text-align:center;padding-inline-end:50px;font-size:18px}
+dialog .bar .round {flex-shrink:0}
+dialog[data-kind=page] .bar {position:sticky;top:0;z-index:2;background:inherit;padding-bottom:6px}
+dialog[data-screen="الملف الشخصي"] .stack>.card:first-child {background:transparent;box-shadow:none;align-items:center}
+.avatar {width:90px;height:90px;display:grid;place-items:center;background:var(--a);color:white;font-size:40px;font-weight:bold;border-radius:50%}
+.avatar~progress {width:min(60%,215px)}
+.preview {justify-content:center;font-size:21px;font-weight:bold}
+.preview img {border-radius:14px}
+.btn.choice {background:color-mix(in srgb,var(--swatch) 9%,white);color:var(--swatch);gap:8px}
+.choice:before {content:"";width:19px;height:19px;border-radius:50%;background:var(--swatch)}
+.choice[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--swatch)}
+[data-screen="المصحف"] {background:white!important;padding-bottom:16px!important}
+[data-screen="المصحف"] nav {display:none}
+.paper:not(.zoom) {display:grid;place-items:center;height:calc(100dvh - 204px);max-height:none}
+.paper:not(.zoom) #page {max-height:calc(100dvh - 204px);object-fit:contain}
+dialog .board {padding:12px;background:white;border-radius:20px;gap:9px}
+[data-screen="ذاكرة الواحة"] .board button {background:var(--a);color:white}
+[data-screen="ذاكرة الواحة"] .board button.on {background:var(--soft);color:var(--ink)}
+dialog:has(#moves) .board {gap:3px;padding:9px}
+dialog:has(#moves) .board button:not(.on) {background:#f3ead5;color:#857662;border-radius:11px}
+dialog:has(#moves) .board button.on {background:var(--ink)}
+[data-tab=game]>.hero {background:linear-gradient(145deg,var(--a),var(--ink));position:relative;overflow:hidden;isolation:isolate;min-height:180px}
+[data-tab=game]>.hero::after {content:"";position:absolute;left:10%;top:18%;width:88px;height:108px;border-radius:80% 0 80% 80%;transform:rotate(-35deg);background:#ffffff29;z-index:-1}
+[data-tab=game]>.hero b {padding:7px 15px;border-radius:30px;background:#ffffff25;align-self:flex-start}
+details summary {padding:10px;color:var(--a);cursor:pointer}
+@media(max-width:355px){.store-items .card{grid-template-columns:50px 1fr}.store-items button{grid-column:1/-1;grid-row:auto}.store-items .card>:first-child{width:48px;height:48px}}
+.reader-controls {display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;gap:8px}
+[data-screen="المصحف"] .bar h2 {padding-inline-end:0}
+[data-screen="المصحف"] .paper:not(.zoom) #page {width:84%;margin:auto}
+.stats {display:flex;gap:8px}
+.stats b {flex:1;padding:12px 6px;color:var(--a);background:white;border-radius:16px;text-align:center}
+dialog[data-screen="مسابقة تدريبية"]>.stack {padding:16px;background:white;border-radius:22px}
+dialog[data-screen="مسابقة تدريبية"]>.stack>b {text-align:center;color:var(--a)}
+dialog[data-screen="مسابقة تدريبية"]>.stack>.btn {justify-content:flex-start;text-align:start}
+dialog[data-screen="مسابقة تدريبية"]>.stack>.btn:before {content:"○";font-size:21px}
+dialog[data-screen="مسار الماء"] .water {gap:4px}
+dialog[data-screen="مسار الماء"] .water h2 {font-size:24px}
+[data-screen="صندوق جديد"] .preview {padding:14px;font-size:16px}
+[data-screen="صندوق جديد"] form {padding:12px;border-radius:22px;background:white}
+[data-screen="صندوق جديد"] form input,[data-screen="صندوق جديد"] form select {background:var(--bg)}
+[data-screen="الرقم المطلوب"] .board {direction:rtl}
+[data-screen="الرقم المطلوب"] .board button {aspect-ratio:1.3}
+[data-screen="ترتيب الإشارات"] .board button:disabled {opacity:1}
+#bookList {gap:9px}
+#bookList .feature {min-height:62px;padding-block:8px}
+#schedule .card {padding:19px}
+#schedule .card svg {color:var(--a)}
+[data-tab=game] .hero>.row svg {display:none}
+[data-tab=game]>.hero {gap:8px;min-height:165px}
+[data-tab=game]>.hero h1 {font-size:27px}
+[data-tab=game]>.hero p {font-size:14px}
+[data-tab=game]>.hero b {font-size:14px}
+[data-tab=game]>.hero::after {width:72px;height:86px;left:7%}
+[data-tab=game]>.hero .row small {color:#f6dfae}
+.dashboard .row b {display:grid;gap:2px}
+.dashboard .row small {opacity:.85}
+.dashboard ~ a.feature:has(.pill) {padding:10px 14px;min-height:52px}
+.dashboard ~ a.feature:has(.pill) .pill {min-width:32px;text-align:center}

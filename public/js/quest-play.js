@@ -130,7 +130,7 @@ function games() {
     ? `<button class="card hero" ${bind(stages)}><div class="row"><small>✦ لعبة مميزة</small>${icon("droplets")}</div><h1>مسار الماء</h1><p>أوصل الماء من المنبع إلى الشتلة عبر ١٢ مرحلة.</p><b>◀ العب الآن</b></button>`
     : "";
   return (
-    "<div><h1>العب وتنافس</h1><p>ألعاب أثر ومسابقاته</p></div>" +
+    heading("العب وتنافس","ألعاب أثر ومسابقاته","gamepad-2") +
     hero +
     "<h2>المسابقات</h2>" +
     feature("مسابقة تدريبية", "اختبر معلوماتك في خمسة أسئلة", "brain", () =>
@@ -194,7 +194,7 @@ async function schedule() {
             () => contest(c.id),
           ),
         )
-        .join("") || empty("لا توجد مسابقة مجدولة حاليًا");
+        .join("") || card(icon("calendar-days")+"<h2>المسابقة القادمة قريبًا</h2><p>ستظهر مواعيد المسابقات هنا عند إتاحتها.</p>");
   } catch (e) {
     if (!list.isConnected) return;
     list.innerHTML =
@@ -350,7 +350,7 @@ function quiz(rows = shuffle(bank), i = 0, score = 0) {
   const [title, options, answer, why] = rows[i];
   modal(
     "مسابقة تدريبية",
-    meter(i + 1, rows.length) +
+    `<b>السؤال ${num(i+1)} من ${num(rows.length)}</b>` + meter(i + 1, rows.length) +
       "<h2>" +
       text(title) +
       "</h2>" +
@@ -451,8 +451,8 @@ function sequence() {
   }
   function show() {
     modal(
-      "احفظ الإشارات من اليسار",
-      board(
+      "ترتيب الإشارات",
+      "<p>احفظ الإشارات من اليسار</p>" + board(
         4,
         pattern.map((m) => "<button disabled>" + m + "</button>"),
       ) + btn("جاهز", draw),
@@ -468,7 +468,7 @@ function numbers() {
     selected = new Set();
   function draw() {
     const total = [...selected].reduce((a, b) => a + b, 0);
-    if (total === target) return won("بلغت الهدف " + target, numbers);
+
     modal(
       "الرقم المطلوب",
       "المجموع " +
@@ -476,7 +476,7 @@ function numbers() {
         " من " +
         target +
         board(
-          3,
+          4,
           values.map((n) =>
             btn(
               n,
@@ -488,9 +488,10 @@ function numbers() {
             ),
           ),
         ) +
-        (total > target
-          ? "تجاوزت الهدف، أزل رقمًا"
-          : "مجموع الأرقام يساوي الهدف"),
+        btn("تحقق من المجموع", () => {
+          if (total === target) return won("بلغت الهدف " + target, numbers);
+          note(total > target ? "المجموع أعلى من الهدف" : "المجموع أقل من الهدف");
+        }),
     );
   }
   draw();
@@ -642,9 +643,7 @@ function pipes(i, challenge) {
     }
     modal(
       title,
-      '<p id="moves">الحركات ' +
-        moves +
-        "</p>" +
+      `<h2>دوّر القطع لتوصل الماء إلى الشتلة.</h2><div class="stats"><b id="moves">الحركات ${num(moves)}</b><b>التلميحات ${num(hints)}</b></div><div class="row"><b>الشتلة</b><b>المنبع</b></div>` +
         board(
           n,
           cells.map(
@@ -660,7 +659,7 @@ function pipes(i, challenge) {
               )}>${x === path[0] ? "💧" : x === goal ? "🌳" : `<svg viewBox="0 0 100 100">${ports.map((d) => `<path d="M50 50V0" transform="rotate(${90 * d} 50 50)" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>`).join("")}</svg>`}</button>`,
           ),
         ) +
-        btn(
+        '<div class="grid">' + btn(
           "تلميح",
           () => {
             hints++;
@@ -669,7 +668,7 @@ function pipes(i, challenge) {
             );
           },
           "btn alt",
-        ),
+        ) + btn("إعادة", () => pipes(i,challenge), "btn alt","rotate-ccw") + "</div>",
     );
     if (challenge) {
       const tick = () => {
