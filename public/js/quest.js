@@ -377,6 +377,10 @@ function render() {
     ? { home, missions, game: games, boxes, store }[tab]()
     : btn("العودة للرئيسية", () => go("home"), "link", "chevron-right") +
       custom(studio.layout.pages.find((p) => p.id === tab));
+  for (const service of studio.services || []) {
+    if (service.placement === tab)
+      main.insertAdjacentHTML("beforeend",btn(service.title,()=>openService(service),"btn alt","layers"));
+  }
   paint();
   clean();
   if (tab === "game" && cfg.competitionsEnabled) schedule();
@@ -1890,4 +1894,36 @@ async function notificationSettings() {
         note("تم تفعيل التنبيهات");
       }),
   );
+}
+
+async function openService(service) {
+  modal(service.title, '<div id="service-view" aria-live="polite"></div>');
+  const panel = $("#service-view");
+  let busy = false;
+  async function step(values) {
+    if (busy || !panel.isConnected) return;
+    busy = true;
+    panel.setAttribute("aria-busy","true");
+    try {
+      const response = await api(amb+"service", {...values, service:service.id}, crypto.randomUUID());
+      if (!panel.isConnected) return;
+      const frame = document.createElement("iframe");
+      frame.title = service.title;
+      frame.style.cssText = "width:100%;height:65dvh;border:none";
+      frame.setAttribute("sandbox","allow-same-origin allow-forms");
+      frame.onload = () => {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        doc.addEventListener("submit", event => {
+          event.preventDefault();
+          const payload = Object.fromEntries(new FormData(event.target,event.submitter));
+          step(payload);
+        });
+      };
+      frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; form-action &apos;none&apos;; base-uri &apos;none&apos;">' + response.html;
+      panel.replaceChildren(frame);
+    } catch (err) { note(err.message); }
+    finally { busy = false; panel.removeAttribute("aria-busy"); }
+  }
+  await step({});
 }
