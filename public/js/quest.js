@@ -287,6 +287,7 @@ async function signIn(path, body) {
   const r = await json(host + "/v1/auth/" + path, body);
   await json(base + "session", { accessToken: r.accessToken });
   closeSheet();
+  cfg = await api("config");
   await load();
   if (!data.profile.appearance) appearance();
   if (r.referralAccepted) note("تم ربط الدعوة بنجاح");
@@ -316,7 +317,7 @@ async function load() {
         if (tab === "store") render();
       })
       .catch(() => {});
-  if (!opened) {
+  if (!opened && !cfg.reviewMode) {
     opened = true;
     api(amb + "opening", { event: crypto.randomUUID() }).catch(() => {});
   }
@@ -379,6 +380,11 @@ function render() {
       ),
     )
     .join("");
+  const pending = cfg.missionsEnabled ? data.missions.filter(m=>m.state !== "claimed").length : 0;
+  if (pending) {
+    const task = nav.querySelector?.('button[aria-label="المهام"]');
+    if (task) task.dataset.count = num(pending);
+  }
   head.innerHTML =
     btn(
       "إذاعة القرآن",
@@ -423,7 +429,7 @@ const adminEntry = (where) =>
       )
     : "";
 const stat = (title, v) =>
-  card("<small>" + esc(title) + "</small><h2>" + num(v) + "</h2>");
+  card((title==="رصيد المتجر"?icon("coins"):title==="نقاط التدريب"?icon("sprout"):"")+"<small>" + esc(title) + "</small><h2>" + num(v) + "</h2>");
 function home() {
   const p = data.profile,
     i = data.impact,
@@ -753,9 +759,7 @@ function profile() {
       `<div class="avatar">${esc(Array.from(p.name || "أ")[0])}</div><h2>` +
         esc(p.name) +
         "</h2>" +
-        meter(p.levelProgress, 1) +
-        "المستوى " +
-        num(p.level),
+        '<span class="pill">المستوى ' + num(p.level) + "</span>" + meter(p.levelProgress, 1),
     ) +
       adminEntry("profile") +
       feature("دعوة سفير", "شارك رابطك وكود دعوتك", "send", invite) +
@@ -818,6 +822,7 @@ async function logout() {
   } catch {}
   await api("auth/logout", {});
   login();
+  await start();
 }
 function appearance(
   color = data.profile.appearance?.color || "oasis",
@@ -1359,7 +1364,7 @@ function store() {
     stat("نقاط التدريب", data.profile.gameSeeds) +
     "</div>" +
     empty("يمكنك استبدال رصيد المتجر بالمكافآت. تُستخدم نقاط التدريب للعب.") +
-    btn("طلباتي السابقة", orders, "btn alt", "package") +
+    btn("طلباتي السابقة", orders, "btn alt orders", "package") +
     (data.products.length
       ? "<h2>المنتجات المتاحة</h2>"
       : empty("مكافآت جديدة قريبًا")) +
@@ -1371,13 +1376,13 @@ function store() {
             ? '<img class="product" loading="lazy" src="' +
               url(p.imageURL) +
               '" alt="">'
-            : icon("gift")) +
+            : icon(p.name.includes("كوب")?"coffee":p.name.includes("كتاب")||p.name.includes("دفتر")?"library":"gift")) +
             "<h3>" +
             esc(p.name) +
             "</h3><b>" +
             num(p.pointCost) +
             " نقطة</b>" +
-            btn("التفاصيل", () => product(p), "btn alt"),
+            btn("التفاصيل", () => product(p), "btn"),
         ),
       )
       .join("") +
@@ -1490,15 +1495,16 @@ async function admin() {
     return `<a class="feature" href="/mobile-console/console#${right}">${badge}<span class="grow">${text(title)}<small>${text(subtitle)}</small></span>${icon("chevron-left")}</a>`;
   };
   const group = (title,items) => items ? "<h2>"+text(title)+"</h2>"+items : "";
-  let summary = "";
-  if (can("overview")) {
+  let summary = "", presence = "";
+  if (can("overview") || can("presence")) {
     try {
-      const {totals:t} = await api(central+"central");
-      if (t) {
+      const {totals:t, active, today} = await api(central+"central");
+      if (can("presence") && active != null) presence = panel("central","المتصلون الآن","users",num(active)+" الآن · "+num(today)+" خلال آخر ٢٤ ساعة");
+      if (t && can("overview")) {
         const metrics = [["صندوق",t.count],["مكتمل",t.complete],["مستخدم",t.people]]
           .filter(([,v])=>v!=null)
           .map(([name,count])=>`<b>${num(count)}<small>${text(name)}</small></b>`).join("");
-        summary = `<section class="dashboard"><small>إجمالي تبرعات الصناديق</small><h1>${num(t.amount)} ريال</h1><div class="row">${metrics}</div></section>`+
+        summary = `<section class="dashboard"><div class="row"><div><small>إجمالي تبرعات الصناديق</small><h1>${num(t.amount)} ريال</h1><small>كل الفترات</small></div>${icon("leaf")}</div><div class="row">${metrics}</div></section>`+
           group("بانتظارك",
             panel("orders","طلبات بانتظار الاعتماد","package","",t.orders)+
             panel("follow-up","متابعات متأخرة","bell","",t.late)+
@@ -1510,7 +1516,7 @@ async function admin() {
   modal(
     studio.central.title || "الإدارة المركزية",
     summary +
-    group("السفراء",
+    group("السفراء", presence +
       panel("central","أداء السفراء","chart-column","المؤشرات والنشاط")+
       panel("grants","الصلاحيات","users","إدارة صلاحيات السفراء")) +
     group("المحتوى",
@@ -1728,7 +1734,7 @@ async function reading() {
         "أتممت " +
         count +
         " من 30 جزءًا" +
-        btn("متابعة القراءة · صفحة " + page, () => read(page)),
+        btn("متابعة القراءة · صفحة " + page, () => read(page),"feature resume","book-marked"),
     ) +
       '<details><summary>انتقل لصفحة</summary>' + form(
         field("انتقل لصفحة", "p", "number", page, 'min="1" max="604" required'),
@@ -1927,6 +1933,10 @@ async function notificationSettings() {
   modal(
     "التنبيهات",
     empty("استقبل إشعارات منصة نقاط الأثر على جوالك.") +
+      (prior && Notification.permission === "granted" ? btn("إرسال إشعار تجريبي", async () => {
+        await json(base + "subscribe", { subscription: prior.toJSON(), test: true });
+        note("قُبل طلب الإرسال، تحقق من إشعارات جهازك");
+      }, "btn alt") : "") +
       btn(prior ? "إيقاف تنبيهات الجهاز" : "تفعيل التنبيهات", async () => {
         if (prior) {
           await disablePush();

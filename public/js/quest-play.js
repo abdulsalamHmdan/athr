@@ -133,7 +133,7 @@ function games() {
     heading("العب وتنافس","ألعاب أثر ومسابقاته","gamepad-2") +
     hero +
     "<h2>المسابقات</h2>" +
-    feature("مسابقة تدريبية", "اختبر معلوماتك في خمسة أسئلة", "brain", () =>
+    feature("مسابقة تدريبية", "اختبر معلوماتك في خمسة أسئلة", "clipboard-list", () =>
       quiz(),
     ) +
     (cfg.competitionsEnabled
@@ -142,7 +142,7 @@ function games() {
           "المسابقات قريبًا · ستظهر مواعيد المسابقات عند إتاحتها في أثر.",
         )) +
     (cfg.gameEnabled
-      ? "<h2>ألعاب التدريب</h2>" +
+      ? "<div><h2>ألعاب قصيرة</h2><p>اختر تحديًا في أقل من دقيقة</p></div>" +
         feature(
           "ذاكرة الواحة",
           "اعثر على البطاقات المتطابقة",
@@ -643,7 +643,7 @@ function pipes(i, challenge) {
     }
     modal(
       title,
-      `<h2>دوّر القطع لتوصل الماء إلى الشتلة.</h2><div class="stats"><b id="moves">الحركات ${num(moves)}</b><b>التلميحات ${num(hints)}</b></div><div class="row"><b>الشتلة</b><b>المنبع</b></div>` +
+      `<h2>دوّر القطع لوصل الماء إلى الشتلة.</h2><div class="stats"><b id="moves">الحركات ${num(moves)}</b><b>التلميحات ${num(hints)}</b></div><div class="row"><b>الشتلة</b><b>المنبع</b></div>` +
         board(
           n,
           cells.map(
@@ -656,7 +656,7 @@ function pipes(i, challenge) {
                   moves++;
                   return draw();
                 },
-              )}>${x === path[0] ? "💧" : x === goal ? "🌳" : `<svg viewBox="0 0 100 100">${ports.map((d) => `<path d="M50 50V0" transform="rotate(${90 * d} 50 50)" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>`).join("")}</svg>`}</button>`,
+              )}>${x === path[0] ? icon("droplet") : x === goal ? icon("sprout") : `<svg viewBox="0 0 100 100">${ports.map((d) => `<path d="M50 50V0" transform="rotate(${90 * d} 50 50)" stroke="currentColor" stroke-width="17" stroke-linecap="square"/>`).join("")}</svg>`}</button>`,
           ),
         ) +
         '<div class="grid">' + btn(

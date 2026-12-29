@@ -8,6 +8,7 @@ const PushSubscriptionSchema = new mongoose.Schema(
       p256dh: { type: String, required: true },
       auth: { type: String, required: true },
     },
+    lastTestAt: Date,
     userAgent: { type: String, default: '' },
   },
   { timestamps: true }

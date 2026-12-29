@@ -1,3 +1,8 @@
+@font-face {font-family:Thmanyah;src:url("/fonts/ThmanyahSans-300.otf") format("opentype");font-style:normal;font-weight:300;font-display:swap}
+@font-face {font-family:Thmanyah;src:url("/fonts/ThmanyahSans-400.otf") format("opentype");font-style:normal;font-weight:400;font-display:swap}
+@font-face {font-family:Thmanyah;src:url("/fonts/ThmanyahSans-500.otf") format("opentype");font-style:normal;font-weight:500;font-display:swap}
+@font-face {font-family:Thmanyah;src:url("/fonts/ThmanyahSans-700.otf") format("opentype");font-style:normal;font-weight:700;font-display:swap}
+@font-face {font-family:Thmanyah;src:url("/fonts/ThmanyahSans-900.otf") format("opentype");font-style:normal;font-weight:900;font-display:swap}
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -12,7 +17,7 @@
   color: var(--ink);
   background: var(--bg);
   font:
-    16px/1.55 system-ui,
+    17px/1.35 Thmanyah, system-ui,
     sans-serif;
   accent-color: var(--a);
 }
@@ -683,3 +688,56 @@ dialog[data-screen="مسار الماء"] .water h2 {font-size:24px}
 .dashboard .row small {opacity:.85}
 .dashboard ~ a.feature:has(.pill) {padding:10px 14px;min-height:52px}
 .dashboard ~ a.feature:has(.pill) .pill {min-width:32px;text-align:center}
+
+/* Athar Arabic text styles, matching the bundled iOS faces. */
+:root {font-synthesis:none}
+h1 {font-size:clamp(28px,8vw,34px);letter-spacing:normal;font-weight:900;line-height:1.25}
+h2 {font-size:22px}
+h3,.feature {font-size:17px}
+.heading p,.feature small {font-size:15px;line-height:1.28}
+.feature small:empty {display:none}
+header:not(:empty) {min-height:57px}
+header b,.bar h2 {font-weight:700}
+nav {background:#ffffffb5;backdrop-filter:blur(26px) saturate(1.6)}
+nav button {position:relative;font-weight:500}
+nav button[data-count]::after {content:attr(data-count);position:absolute;top:0;right:12%;background:#f83447;color:white;border-radius:16px;font:700 12px/18px Thmanyah,sans-serif;min-width:18px}
+nav svg:not(.lucide-list-checks),.lucide-book-open,.lucide-trophy,.lucide-bell,.lucide-gamepad-2,.lucide-shopping-bag {fill:currentColor;stroke-width:1.6}
+.lucide-shopping-bag path:last-child,.lucide-gamepad-2 path:not(:last-child) {stroke:white}
+[data-tab=home] .hero {background:radial-gradient(ellipse at 12% 120%,#d9c54542 0 28%,transparent 28.5%),linear-gradient(125deg,var(--a),var(--ink));min-height:215px}
+[data-tab=home] .hero svg {background:#ffffff1a;border-radius:50%;padding:12px;flex-shrink:0;width:86px;height:86px}
+[data-tab=home] .hero b {font-size:14px;color:#ffc557}
+[data-tab=home] .hero p {font-size:15px}
+[data-tab=game]>.hero {min-height:195px;justify-content:center;gap:6px}
+[data-tab=game]>.hero p {font-size:15px}
+[data-tab=store] .grid .card svg,.lucide-sprout {color:var(--a)}
+[data-tab=store] .grid .card .lucide-coins {color:#dd920a}
+[data-tab=store] .grid .card {gap:4px}
+[data-tab=store] .grid+.card {background:var(--soft);font-size:14px}
+[data-tab=store] .orders {justify-content:flex-start;background:white}
+.store-items .btn {font-size:13px;padding-inline:12px;min-height:44px;border-radius:24px}
+.dashboard .row:first-child svg {width:46px;height:46px;fill:var(--soft);color:var(--soft);opacity:.8}
+.dashboard .row+.row {border-top:1px solid #ffffff44;padding-top:10px}
+.dashboard ~ a.feature:has(.pill) {border-radius:0;margin-block:-6px}
+.dashboard ~ h2+a.feature:has(.pill) {border-radius:21px 21px 0 0}
+.dashboard ~ a.feature:has(.pill):has(+h2) {border-radius:0 0 21px 21px}
+.avatar~.pill {background:var(--soft);color:var(--a)}
+.preview {justify-content:center;min-height:126px}
+.preview img {width:60px}
+[data-screen="خصّص مظهر أثر"] .grid button {justify-content:flex-start}
+[data-screen="خصّص مظهر أثر"] .grid img {width:32px}
+[data-screen="ختمة رمضان"] .resume {min-height:48px;padding:6px;background:var(--bg);color:var(--a)}
+[data-screen="ختمة رمضان"] summary {font-size:14px;padding:0}
+dialog:has(#moves) .board {background:transparent;padding:0;gap:4px}
+dialog:has(#moves) .board button:not(.on) {border-radius:7px;background:#f5eedf;color:#8d7e65}
+dialog:has(#moves) .board button.on {border-radius:7px;background:var(--soft);color:var(--a)}
+dialog:has(#moves) .board svg.lucide {width:62%;height:62%;fill:currentColor}
+dialog:has(#moves) .grid button:first-child {color:#806431;background:#f8edcf}
+dialog:has(#moves) .grid button:last-child {background:white}
+dialog:has(#moves) h2 {font-size:20px}
+@media (max-width:380px) {
+  body {padding-inline:15px}
+  main {gap:14px}
+  .feature {padding:12px;gap:8px;min-height:64px}
+  .feature small,.heading p {font-size:14px}
+  [data-tab=home] h1 {font-size:26px}
+}

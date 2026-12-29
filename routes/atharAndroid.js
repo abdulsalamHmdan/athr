@@ -141,7 +141,33 @@ router.post("/subscribe", async (req, res) => {
     if (!r.ok) return res.sendStatus(r.status);
     const { profile } = await r.json();
     if (!/^[0-9a-f]{24}$/.test(profile.id)) return res.sendStatus(403);
-    await require("../models/PushSubscription").findOneAndUpdate(
+    const Subscription = require("../models/PushSubscription");
+    if (req.body.test === true) {
+      // Only this account's previously registered device. Never relay arbitrary content.
+      const saved = await Subscription.findOneAndUpdate({
+        endpoint, ambassador: profile.id, userAgent: "Athar Android",
+        "keys.auth": keys.auth, "keys.p256dh": keys.p256dh,
+        $or: [{ lastTestAt: null }, { lastTestAt: { $lt: new Date(Date.now() - 60000) } }],
+      }, { $set: { lastTestAt: new Date() } });
+      if (!saved) return res.status(429).json({message:"انتظر دقيقة أو أعد تفعيل التنبيهات لهذا الحساب"});
+      const push = require("web-push");
+      const {VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT} = process.env;
+      try {
+        await push.sendNotification({endpoint: saved.endpoint, keys: saved.keys}, JSON.stringify({
+          title:"أثر · اختبار التنبيهات", body:"وصل إشعار الاختبار إلى جهازك.", url:"/mobile-console/run"
+        }), {TTL:120, timeout:12000, urgency:"high", vapidDetails:{
+          publicKey,privateKey,subject:VAPID_SUBJECT || "mailto:admin@example.com"
+        }});
+        return res.json({accepted:true});
+      } catch (error) {
+        if ([404,410].includes(error.statusCode)) {
+          await Subscription.deleteOne({_id:saved._id, ambassador:profile.id, endpoint});
+          return res.status(410).json({message:"انتهى الاشتراك، أعد تفعيل التنبيهات"});
+        }
+        return res.status(502).json({message:"تعذّر إرسال إشعار الاختبار"});
+      }
+    }
+    await Subscription.findOneAndUpdate(
       { endpoint },
       {
         $set: {
