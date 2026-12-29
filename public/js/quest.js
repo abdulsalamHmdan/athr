@@ -96,7 +96,9 @@ function clean() {
   );
   for (const k of buttons.keys()) if (!live.has(k)) buttons.delete(k);
 }
+let viewRevision = 0;
 function closeSheet() {
+  viewRevision++;
   stopSheet();
   stopSheet = () => {};
   clearTimeout(timer);
@@ -109,6 +111,7 @@ function heading(title, subtitle, symbol) {
   return `<div class="heading"><span class="icon">${icon(symbol)}</span><div><h1>${text(title)}</h1>${subtitle ? "<p>"+text(subtitle)+"</p>" : ""}</div></div>`;
 }
 function modal(title, html) {
+  viewRevision++;
   closeSheetBeforeRender();
   const page = data && !["صندوق جديد","إنشاء صندوق","ملخص أثرك","تأكيد رقم الجوال"].includes(title);
   sheet.dataset.kind = page ? "page" : "sheet";
@@ -850,10 +853,13 @@ function appearance(
         .join("") +
       "</div><small>قد يتأخر ظهور الأيقونة على الشاشة الرئيسية إلى أن يحدّثها أندرويد.</small>" +
       btn("حفظ المظهر", async () => {
+        const owner = data.profile.id;
         await api(amb + "appearance", {
           color,
           icon: data.profile.appearance?.icon || "leaf",
         });
+        if (data?.profile.id !== owner) return;
+        data.profile.appearance = { ...data.profile.appearance, color };
         document.cookie =
           "atharIcon=" +
           launcher +
@@ -862,7 +868,7 @@ function appearance(
       }),
   );
   theme(color);
-  stopSheet = () => theme(data.profile.appearance?.color);
+  stopSheet = () => theme(data?.profile.appearance?.color);
 }
 function missionAction(m) {
   switch (m.kind) {
@@ -1428,7 +1434,9 @@ function product(p) {
   );
 }
 async function orders() {
+  const revision = viewRevision;
   const rows = await api(amb + "store/orders");
+  if (viewRevision !== revision) return;
   modal(
     "طلباتي",
     rows
