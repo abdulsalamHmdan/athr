@@ -741,3 +741,38 @@ dialog:has(#moves) h2 {font-size:20px}
   .feature small,.heading p {font-size:14px}
   [data-tab=home] h1 {font-size:26px}
 }
+
+/* Prevent stale tiles when the full-screen dialog replaces a view on Android. */
+dialog[open][data-kind=page]>.stack {isolation:isolate;transform:translateZ(0)}
+dialog[open]>.stack>:is(.dashboard,.grid,.board,.heading,.card) {transform:translateZ(0)}
+.welcome {position:relative;overflow:hidden}
+.watermark {position:absolute;left:-15px;top:-23px;transform:rotate(-68deg);opacity:.14;pointer-events:none}
+.watermark svg {width:142px;height:142px;stroke-width:1}
+.search-field {position:relative}
+.search-field svg {position:absolute;top:12px;right:13px;width:20px;height:20px;color:var(--sub);pointer-events:none}
+.search-field #search {padding-right:42px}
+[data-tab=boxes]>.feature small {display:block;font-size:12px}
+[data-tab=boxes]>.feature {padding-block:10px}
+[data-tab=boxes] .fund {padding-block:6px}
+nav button[data-count]::after {right:auto;left:12%}
+nav button .lucide-trophy,.hero .lucide-trophy,.lucide-gamepad-2 {fill:none;stroke-width:2.6}
+.lucide-gamepad-2 path {stroke:currentColor!important}
+.mission-title {display:flex;gap:10px;align-items:start}
+.mission-title p {font-size:15px}
+.mission-title .icon {flex:none}
+[data-tab=missions] .card:has(.mission-title) {gap:8px;padding:17px}
+[data-tab=missions] .wrap .pill {color:var(--a);background:var(--soft)}
+[data-tab=missions] progress {width:100%}
+[data-tab=missions] .grid button {min-height:37px}
+dialog:has(#moves)>.stack {gap:10px}
+dialog:has(#moves) .stats b {font-size:14px;padding:10px 4px}
+dialog:has(#moves) .board button:has(.lucide-sprout) {color:var(--a);background:var(--soft)}
+dialog:has(#moves) .board button.on {color:#147380}
+dialog:has(#moves) .board button.on svg path[stroke="#f4dfb8"] {stroke:#8be3ef}
+[data-screen="تفاصيل الصندوق"] .fund-title+.card {background:var(--soft);box-shadow:none}
+[data-screen="تفاصيل الصندوق"] .grid .btn {background:transparent;font-size:14px;padding-inline:4px}
+[data-screen="تفاصيل الصندوق"] .card p {font-size:15px}
+[data-screen="تفاصيل الصندوق"] .fund-title .pill {color:var(--a);background:var(--soft)}
+[data-screen="صندوق جديد"] form {gap:10px}
+[data-screen="صندوق جديد"] form>h2 {font-size:18px}
+[data-screen="صندوق جديد"] .preview {min-height:64px}

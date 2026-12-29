@@ -208,7 +208,7 @@ function login() {
   main.dataset.tab = "login";
   nav.innerHTML = head.innerHTML = "";
   main.innerHTML =
-    `<div class="welcome"><span>${icon("leaf")}</span><h1>أثر</h1><p>تابع صناديقك وتبرعاتك ومهامك.</p></div>` +
+    `<div class="welcome"><div class="watermark">${icon("leaf")}</div><span>${icon("leaf")}</span><h1>أثر</h1><p>تابع صناديقك وتبرعاتك ومهامك.</p></div>` +
     card(
       "<h2>تسجيل الدخول</h2><p>أدخل رقم جوالك المسجل في نقاط الأثر، يصلك رمز التحقق.</p>" +
         form(
@@ -895,7 +895,7 @@ function missions() {
     (studio.central?.contentApprover
       ? feature(
           "مراجعة المحتوى",
-          "اعتماد نصوص أثر حسب القسم",
+          "راجع النصوص والمهام واعتمد التعديلات",
           "file-check",
           () => content(),
         )
@@ -943,20 +943,10 @@ function missions() {
       ? list
           .map((m) =>
             card(
-              '<div class="row"><h3>' +
-                esc(m.title) +
-                '</h3><span class="pill">' +
-                num(m.rewardPointBonus) +
-                " نقطة</span></div><p>" +
-                esc(m.detail) +
-                "</p>" +
+              `<div class="mission-title"><span class="icon">${icon(m.kind === "shareGeneralLink" ? "send" : "puzzle")}</span><div><h3>${esc(m.title)}</h3><p>${esc(m.detail)}</p></div></div>` +
                 meter(m.progress, m.target) +
-                num(m.progress) +
-                " / " +
-                num(m.target) +
-                " · " +
-                num(m.seedReward) +
-                " بذرة" +
+                `<div class="row"><small>${num(m.progress)} من ${num(m.target)}</small><small>${m.state === "claimed" ? "تم الاستلام" : m.state === "completed" ? "مكتملة" : "قيد التقدم"}</small></div>` +
+                `<div class="wrap">${m.rewardPointBonus ? '<b class="pill">+'+num(m.rewardPointBonus)+' نقطة</b>' : ""}${m.seedReward ? '<b class="pill">+'+num(m.seedReward)+' بذرة</b>' : ""}</div>` +
                 (m.state === "claimed"
                   ? "<b>تم الاستلام ✓</b>"
                   : m.state === "completed"
@@ -1103,7 +1093,7 @@ function boxes() {
   return (
     adminEntry("boxes") +
     `<div class="row"><h1>صناديقي</h1><div class="row">${cfg.boxesEnabled ? btn("صندوق جديد", () => createBox(), "round", "plus") : ""}${btn("تحديث", refresh, "round", "refresh-cw")}</div></div>` +
-    `<input id="search" type="search" placeholder="ابحث باسم الصندوق" aria-label="ابحث باسم الصندوق" value="${esc(search)}">` +
+    `<div class="search-field">${icon("search")}<input id="search" type="search" placeholder="ابحث باسم الصندوق" aria-label="ابحث باسم الصندوق" value="${esc(search)}"></div>` +
     feature("الفرص", "خطوات مقترحة لصناديقك", "sparkles", ideas) +
     (!cfg.boxesEnabled && cfg.boxProducts?.length
       ? feature(
@@ -1113,7 +1103,7 @@ function boxes() {
           () => createBox(null, true),
         )
       : "") +
-    `<div class="fund-total row"><div>إجمالي التبرعات في صناديقك<h2>${num(total)} ر.س</h2></div><b class="pill">${counts["نشط"]} صناديق نشطة</b></div><div class="grid filters">` +
+    `<div class="fund-total row"><div>إجمالي التبرعات في صناديقك<h2>${num(total)} ر.س</h2></div><b class="pill">${num(counts["نشط"])} صناديق نشطة</b></div><div class="grid filters">` +
     Object.keys(counts)
       .slice(0, 4)
       .map(
@@ -1121,7 +1111,7 @@ function boxes() {
           `<button class="row" aria-pressed="${filter === k}" ${bind(() => {
             filter = k;
             render();
-          })}>${k === "الكل" ? "كل الصناديق" : k}<b>${counts[k]}</b></button>`,
+          })}>${k === "الكل" ? "كل الصناديق" : k}<b>${num(counts[k])}</b></button>`,
       )
       .join("") +
     `</div><div class="row box-tools"><select id="boxFilter" aria-label="الحالة">${choose(Object.fromEntries(Object.keys(counts).map((k) => [k, k === "الكل" ? "الحالة" : k])), filter)}</select><select id="sort" aria-label="ترتيب الصناديق">${choose({ newest: "الأحدث", raised: "الأعلى تبرعًا", name: "الاسم" }, boxOrder)}</select></div><div class="stack" id="results">${boxList()}</div>`
@@ -1156,7 +1146,8 @@ function boxDetail(b) {
           : "") +
       (data.opportunities?.some((o) => o.boxID === b.id)
         ? btn("فرص هذا الصندوق", () => ideas(b.id), "btn alt")
-        : ""),
+        : "") +
+      (shareable(b) ? card("<h3>كيف تنشر صندوقك؟</h3><p>١. اكتب سبب اختيارك للمشروع وأرفق رابط الصندوق.</p><p>٢. ابدأ بالمقرّبين، ثم شارك الرابط مع المجموعات المهتمة.</p><p>٣. شارك تقدّم الصندوق واشكر كل من ساهم فيه.</p>") : ""),
   );
 }
 function boxList() {
@@ -1455,7 +1446,18 @@ async function orders() {
   );
 }
 async function performanceView() {
+  // Review runs without the campaign service. Use only this account's dashboard data.
+  if (cfg.reviewMode) {
+    const i = data.impact;
+    return modal("أداء السفير",
+      empty("ملخص حساب التجربة · لا تتوفر بيانات الأداء الأسبوعي لهذا الحساب.") +
+      '<div class="grid">' + stat("تبرعات عبرك · ر.س", i.totalRaised) +
+      stat("عمليات تبرع", i.donors) + stat("مشاركة", i.successfulShares) +
+      stat("صناديق نشطة", i.activeBoxes) + "</div>");
+  }
+  const revision = viewRevision;
   const p = await api(amb + "progress");
+  if (viewRevision !== revision) return;
   modal(
     "أداء السفير",
     card("المستهدف " + num(p.target) + " ر.س") +

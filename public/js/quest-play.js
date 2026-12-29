@@ -592,6 +592,11 @@ function pipes(i, challenge) {
     return { ports, correct: sorted(correct) };
   });
   const elapsed = () => Math.max(1, Math.floor((Date.now() - start) / 1000));
+  function rating(sec) {
+    if (!challenge) return moves <= optimal + 3 && !hints ? 3 : moves <= optimal + 10 && hints <= 2 ? 2 : 1;
+    const ratio = 1 - sec / time;
+    return ratio >= .5 && !hints ? 3 : ratio >= .18 && hints <= 1 ? 2 : 1;
+  }
   async function draw(hint = -1) {
     const wet = new Set([path[0]]);
     for (const x of wet)
@@ -605,19 +610,7 @@ function pipes(i, challenge) {
       }
     if (wet.has(goal)) {
       gameFeedback(true);
-      const sec = elapsed(),
-        ratio = 1 - sec / time;
-      const stars = challenge
-        ? ratio >= 0.5 && !hints
-          ? 3
-          : ratio >= 0.18 && hints <= 1
-            ? 2
-            : 1
-        : moves <= optimal + 3 && !hints
-          ? 3
-          : moves <= optimal + 10 && hints <= 2
-            ? 2
-            : 1;
+      const sec = elapsed(), stars = rating(sec);
       modal(
         "وصل الماء!",
         "<h1>" + "⭐".repeat(stars) + "</h1><p>جارٍ تسجيل المرحلة</p>",
@@ -643,7 +636,7 @@ function pipes(i, challenge) {
     }
     modal(
       title,
-      `<h2>دوّر القطع لوصل الماء إلى الشتلة.</h2><div class="stats"><b id="moves">الحركات ${num(moves)}</b><b>التلميحات ${num(hints)}</b></div><div class="row"><b>الشتلة</b><b>المنبع</b></div>` +
+      `<div><small>المرحلة ${num(i+1)} · ${challenge?"تحدي الوقت":"لعب هادئ"}</small><h2>دوّر القطع لوصل الماء إلى الشتلة.</h2></div><div class="stats"><b id="moves">الحركات ${num(moves)}</b><b>التلميحات ${num(hints)}</b><b id="pipe-stars">النجوم ${num(rating(elapsed()))}</b></div><div class="row"><b>المنبع</b><b>الشتلة</b></div>` +
         board(
           n,
           cells.map(
@@ -656,7 +649,7 @@ function pipes(i, challenge) {
                   moves++;
                   return draw();
                 },
-              )}>${x === path[0] ? icon("droplet") : x === goal ? icon("sprout") : `<svg viewBox="0 0 100 100">${ports.map((d) => `<path d="M50 50V0" transform="rotate(${90 * d} 50 50)" stroke="currentColor" stroke-width="17" stroke-linecap="square"/>`).join("")}</svg>`}</button>`,
+              )}>${x === path[0] ? icon("droplet") : x === goal ? icon("sprout") : `<svg viewBox="0 0 100 100">${ports.map((d) => `<path d="M50 50V0" transform="rotate(${90 * d} 50 50)" stroke="currentColor" stroke-width="18" stroke-linecap="square"/><path d="M50 50V0" transform="rotate(${90*d} 50 50)" stroke="#f4dfb8" stroke-width="9" stroke-linecap="square"/>`).join("")}</svg>`}</button>`,
           ),
         ) +
         '<div class="grid">' + btn(
@@ -668,7 +661,7 @@ function pipes(i, challenge) {
             );
           },
           "btn alt",
-        ) + btn("إعادة", () => pipes(i,challenge), "btn alt","rotate-ccw") + "</div>",
+        ) + btn("إعادة", () => pipes(i,challenge), "btn alt","rotate-ccw") + "</div>" + (challenge ? "" : "<small>لعب بلا عدّ زمني. يتتبّع أداءك عدد الحركات والتلميحات.</small>"),
     );
     if (challenge) {
       const tick = () => {
@@ -677,6 +670,7 @@ function pipes(i, challenge) {
             "انتهى الوقت",
             btn("أعد المحاولة", () => pipes(i, true)),
           );
+        $("#pipe-stars").textContent = "النجوم " + num(rating(elapsed()));
         $("#moves").textContent =
           "المتبقي " + (time - elapsed()) + " ث · الحركات " + moves;
         timer = setTimeout(tick, 500);
