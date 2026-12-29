@@ -1240,7 +1240,8 @@ function createBox(o, preview = false) {
             ...v,
             target: +v.target,
             productID: +v.productID,
-            destinationID: +v.productID === 22 && v.destinationID ? +v.destinationID : undefined,
+            formRevision: products.find(p => +p.id === +v.productID)?.formRevision,
+            fieldAnswers: Object.fromEntries([...sheet.querySelectorAll("[data-answer]")].filter(x => x.value.trim()).map(x => [x.dataset.answer, x.value.trim()])) ,
             sourceBoxID: o?.boxID,
             outreachSourceBoxID: v.outreach ? o?.boxID : undefined,
           },
@@ -1257,17 +1258,38 @@ function createBox(o, preview = false) {
     const portfolio = $("#portfolio");
     const product = products.find((p) => +p.id === +$("#product").value);
     portfolio.replaceChildren();
-    portfolio.hidden = +product.id !== 22 || !product.destinations?.length;
-    if (!portfolio.hidden) {
-      portfolio.innerHTML = '<label>الدار أو المجمع (اختياري)<input type="search" autocomplete="off" placeholder="ابحث باسم الدار أو المجمع"></label>' +
-        '<label><select name="destinationID" aria-label="اختر الدار أو المجمع"></select></label><small role="status"></small>';
-      const input = portfolio.querySelector("input"), list = portfolio.querySelector("select");
+    portfolio.hidden = !product.fields?.length;
+    for (const field of product.fields || []) {
+      const label = document.createElement("label");
+      label.textContent = field.label + (field.required ? " (مطلوب)" : " (اختياري)");
+      const input = document.createElement("input");
+      label.append(input);
+      portfolio.append(label);
+      if (field.kind !== "select") {
+        input.dataset.answer = field.id;
+        input.required = field.required;
+        input.maxLength = 250;
+        if (field.kind === "number") {
+          input.inputMode = "numeric";
+          input.pattern = "[0-9٠-٩۰-۹]{1,18}";
+        }
+        continue;
+      }
+      input.type = "search";
+      input.autocomplete = "off";
+      input.placeholder = "ابحث في " + field.label;
+      const list = document.createElement("select"), status = document.createElement("small");
+      list.setAttribute("aria-label", "اختر " + field.label);
+      list.dataset.answer = field.id;
+      list.required = field.required;
+      status.setAttribute("role","status");
+      portfolio.append(list,status);
       const normalize = s => s.replace(/[ً-ٟـ\s]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
       const filterOptions = () => {
-        const matches = product.destinations.filter(d => normalize(d.name).includes(normalize(input.value)));
-        list.replaceChildren(new Option("بدون تحديد", ""));
-        for (const d of matches) list.add(new Option(d.name, d.id));
-        portfolio.querySelector("small").textContent = matches.length ? "" : "لا توجد نتائج";
+        const matches = field.options.filter(d => normalize(d.name).includes(normalize(input.value)));
+        list.replaceChildren(new Option(field.required ? "اختر " + field.label : "بدون تحديد", ""));
+        for (const d of matches) list.add(new Option(d.name,d.id));
+        status.textContent = matches.length ? "" : "لا توجد نتائج";
       };
       input.oninput = filterOptions;
       filterOptions();
