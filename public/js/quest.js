@@ -113,7 +113,7 @@ function heading(title, subtitle, symbol) {
 function modal(title, html) {
   viewRevision++;
   closeSheetBeforeRender();
-  const page = data && !["صندوق جديد","إنشاء صندوق","ملخص أثرك","تأكيد رقم الجوال"].includes(title);
+  const page = data && !["تفعيل الإشعارات","صندوق جديد","إنشاء صندوق","ملخص أثرك","تأكيد رقم الجوال"].includes(title);
   sheet.dataset.kind = page ? "page" : "sheet";
   sheet.dataset.screen = title;
   const play = {
@@ -322,6 +322,7 @@ async function load() {
       .catch(() => {});
   if (!opened && !cfg.reviewMode) {
     opened = true;
+    setTimeout(() => offerNotifications(d.profile.id), 0);
     api(amb + "opening", { event: crypto.randomUUID() }).catch(() => {});
   }
   render();
@@ -1935,27 +1936,46 @@ async function disablePush() {
   await s.unsubscribe();
   await json("/api/push/unsubscribe", { endpoint: s.endpoint });
 }
-async function notificationSettings() {
+function offerNotifications(account) {
+  if (!data || data.profile.id !== account || cfg.reviewMode || !cfg.enabled ||
+      !window.PushManager || !window.Notification || !navigator.serviceWorker ||
+      Notification.permission !== "default") return;
+  if (sheet.open) {
+    sheet.addEventListener("close", () => offerNotifications(account), {once:true});
+    return;
+  }
+  notificationSettings(true).catch(() => {});
+}
+async function notificationSettings(invite = false) {
+  invite = invite === true;
   if (!window.PushManager || !window.Notification)
     return note("التنبيهات غير مدعومة على هذا الجهاز");
+  const account = data?.profile.id;
   const r = await navigator.serviceWorker.ready;
   const prior = await r.pushManager.getSubscription();
+  if (!data || data.profile.id !== account) return;
+  if (invite && (prior || Notification.permission !== "default")) return;
+  if (invite && sheet.open) return offerNotifications(account);
   modal(
-    "التنبيهات",
-    empty("استقبل إشعارات منصة نقاط الأثر على جوالك.") +
+    invite ? "تفعيل الإشعارات" : "التنبيهات",
+    empty(invite ? "فعّل الإشعارات لتصلك تذكيرات أثر على جوالك حتى والتطبيق مغلق." : "استقبل إشعارات منصة نقاط الأثر على جوالك.") +
       (prior && Notification.permission === "granted" ? btn("إرسال إشعار تجريبي", async () => {
         await json(base + "subscribe", { subscription: prior.toJSON(), test: true });
         note("قُبل طلب الإرسال، تحقق من إشعارات جهازك");
       }, "btn alt") : "") +
-      btn(prior ? "إيقاف تنبيهات الجهاز" : "تفعيل التنبيهات", async () => {
+      btn(prior ? "إيقاف تنبيهات الجهاز" : invite ? "تفعيل الإشعارات" : "تفعيل التنبيهات", async () => {
         if (prior) {
           await disablePush();
           closeSheet();
           note("توقفت التنبيهات");
           return;
         }
-        if ((await Notification.requestPermission()) !== "granted")
-          throw Error("اسمح بالتنبيهات من إعدادات الجهاز");
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          if (invite) closeSheet();
+          if (permission === "denied") note("يمكنك تفعيل الإشعارات من إعدادات الجهاز");
+          return;
+        }
         const { key } = await json("/api/push/public-key");
         if (!key) throw Error("التنبيهات غير متاحة حاليًا");
         const sub = await r.pushManager.subscribe({
@@ -1970,7 +1990,7 @@ async function notificationSettings() {
         }
         closeSheet();
         note("تم تفعيل التنبيهات");
-      }),
+      }) + (invite ? btn("لاحقًا", closeSheet, "btn alt") : ""),
   );
 }
 
