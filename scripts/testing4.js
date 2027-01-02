@@ -2,8 +2,10 @@ const { configDotenv } = require("dotenv");
 configDotenv();
 const mongoose = require("mongoose");
 const AllFund = require("../models/AllFund");
+const fundOwnership = require("./fundOwnership");
 
 async function syncFundTotals() {
+  const ownerFor = await fundOwnership(AllFund);
   let page = 0;
   let hasMore = true;
   while (hasMore) {
@@ -23,7 +25,7 @@ async function syncFundTotals() {
 
     const ops = results.map((g) => ({
       updateOne: {
-        filter: { id: Number(g.pk), client_id: Number(g.goal_creator) },
+        filter: { id: Number(g.pk), client_id: ownerFor(g.pk, Number(g.goal_creator)) },
         update: {
           $set: {
             currentTotal: Number(g.total) || 0,

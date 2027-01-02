@@ -2,8 +2,10 @@ const { configDotenv } = require("dotenv");
 configDotenv();
 const mongoose = require("mongoose");
 const AllFund = require("../models/AllFund");
+const fundOwnership = require("./fundOwnership");
 
 async function syncFunds() {
+  const ownerFor = await fundOwnership(AllFund);
   let page = 1;
   let pageCount = 1;
   while (page <= pageCount) {
@@ -22,7 +24,7 @@ async function syncFunds() {
       name: g.name,
       price_goal: g.price_goal,
       stats: g.stats,
-      client_id: g.client_id,
+      client_id: ownerFor(g.id, g.client_id),
       prod_id: g.prod_id,
       type: g.type.id,
       total: g.stats.sold_total,

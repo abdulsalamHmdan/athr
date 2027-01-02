@@ -28,6 +28,8 @@ mongoose
   .then(async () => {
     console.log("MongoDB connected");
     await require("./services/sharedWallet").startHeartbeat();
+    require("./scripts/fundOwnership").reportReady(mongoose.connection.db, fromServer)
+      .catch(() => console.warn("[sync] could not record transfer support"));
     // ترحيل متجر الجوائز: تعبئة من prizes3.json عند أول تشغيل فقط
     await seedFromLegacyJsonIfEmpty().catch((e) =>
       console.error("prize seed error:", e.message),
